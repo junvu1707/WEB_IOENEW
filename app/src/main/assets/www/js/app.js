@@ -8,16 +8,17 @@ class App {
 
     init() {
         this.renderGrades();
-        this.renderPracticeRounds();
+        this.renderPracticeStages();
         this.renderOfficialExams();
         this.updateHeaderStats();
         if (window.lucide) lucide.createIcons();
     }
 
     updateHeaderStats() {
+        const grade = storage.getGrade();
         document.getElementById('coinDisplay').textContent = storage.getCoins();
-        document.getElementById('currentGradeBadge').textContent = `Lớp ${storage.getGrade()}`;
-        document.getElementById('activeGradeLabel').textContent = storage.getGrade();
+        document.getElementById('headerGradeBadge').textContent = `Lớp ${grade}`;
+        document.getElementById('heroGradeDisplay').textContent = `Lớp ${grade}`;
     }
 
     renderGrades() {
@@ -29,10 +30,10 @@ class App {
         for (let g = 1; g <= 12; g++) {
             const btn = document.createElement('button');
             const isActive = g === currentGrade;
-            btn.className = `py-2 px-3 rounded-2xl font-bold text-sm transition ${
+            btn.className = `py-2.5 px-3 rounded-2xl font-extrabold text-sm transition ${
                 isActive
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200'
-                    : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200'
+                    ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md shadow-orange-200'
+                    : 'bg-white hover:bg-amber-50 text-slate-700 border border-amber-200'
             }`;
             btn.textContent = `Lớp ${g}`;
             btn.onclick = () => {
@@ -50,64 +51,85 @@ class App {
         const examContainer = document.getElementById('examContainer');
 
         if (mode === 'practice') {
-            tabPractice.className = "pb-3 font-bold text-indigo-600 border-b-2 border-indigo-600 flex items-center space-x-2 transition";
-            tabExam.className = "pb-3 font-bold text-slate-400 border-b-2 border-transparent hover:text-slate-600 flex items-center space-x-2 transition";
+            tabPractice.className = "pb-3 font-extrabold text-amber-700 border-b-4 border-amber-600 flex items-center space-x-2 transition text-base";
+            tabExam.className = "pb-3 font-extrabold text-slate-400 border-b-4 border-transparent hover:text-slate-600 flex items-center space-x-2 transition text-base";
             practiceContainer.classList.remove('hidden');
             examContainer.classList.add('hidden');
         } else {
-            tabExam.className = "pb-3 font-bold text-indigo-600 border-b-2 border-indigo-600 flex items-center space-x-2 transition";
-            tabPractice.className = "pb-3 font-bold text-slate-400 border-b-2 border-transparent hover:text-slate-600 flex items-center space-x-2 transition";
+            tabExam.className = "pb-3 font-extrabold text-amber-700 border-b-4 border-amber-600 flex items-center space-x-2 transition text-base";
+            tabPractice.className = "pb-3 font-extrabold text-slate-400 border-b-4 border-transparent hover:text-slate-600 flex items-center space-x-2 transition text-base";
             examContainer.classList.remove('hidden');
             practiceContainer.classList.add('hidden');
         }
     }
 
-    renderPracticeRounds() {
-        const grid = document.getElementById('practiceRoundsGrid');
-        if (!grid) return;
-        grid.innerHTML = '';
+    renderPracticeStages() {
+        const container = document.getElementById('practiceContainer');
+        if (!container) return;
+        container.innerHTML = '';
         const grade = storage.getGrade();
 
-        for (let r = 1; r <= 18; r++) {
-            const isUnlocked = storage.isRoundUnlocked(grade, r);
-            const card = document.createElement('div');
-            card.className = `p-4 rounded-3xl border transition flex flex-col justify-between space-y-3 ${
-                isUnlocked
-                    ? 'bg-white border-indigo-100 hover:shadow-md hover:border-indigo-300 cursor-pointer'
-                    : 'bg-slate-50 border-slate-200 opacity-80'
-            }`;
+        const stages = [
+            { title: "Chú Ong Chăm Chỉ (Chặng 1 - 6)", subtitle: "Tương đương vòng loại", start: 1, end: 6 },
+            { title: "Khu Vườn Kỳ Diệu (Chặng 7 - 10)", subtitle: "Tương đương vòng cấp trường", start: 7, end: 10 },
+            { title: "Mê Cung Kỳ Bí (Chặng 11 - 14)", subtitle: "Tương đương vòng cấp phường/quận", start: 11, end: 14 },
+            { title: "Chinh Phục Đỉnh Cao (Chặng 15 - 18)", subtitle: "Tương đương vòng cấp tỉnh & quốc gia", start: 15, end: 18 }
+        ];
 
-            card.innerHTML = `
-                <div class="flex justify-between items-start">
-                    <span class="text-xs font-bold px-2.5 py-1 rounded-full ${r <= 3 ? 'bg-emerald-100 text-emerald-700' : isUnlocked ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-200 text-slate-600'}">
-                        ${r <= 3 ? 'Miễn phí' : isUnlocked ? 'Đã mở khóa' : 'Khóa VIP'}
-                    </span>
-                    <i data-lucide="${isUnlocked ? 'book-open' : 'lock'}" class="w-5 h-5 ${isUnlocked ? 'text-indigo-600' : 'text-slate-400'}"></i>
-                </div>
+        stages.forEach(stage => {
+            const section = document.createElement('div');
+            section.className = "space-y-3";
+
+            let sectionHeader = `
                 <div>
-                    <h4 class="font-bold text-slate-800 text-base">Vòng ${r}</h4>
-                    <p class="text-xs text-slate-500 mt-0.5">Ôn luyện tự do chuẩn IOE</p>
+                    <h3 class="text-base font-extrabold text-amber-900">${stage.title}</h3>
+                    <p class="text-xs text-amber-700 font-medium">${stage.subtitle}</p>
                 </div>
-                <button class="w-full py-2 rounded-xl font-semibold text-xs transition ${
-                    isUnlocked
-                        ? 'bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700'
-                        : 'bg-amber-100 hover:bg-amber-200 text-amber-800'
-                }">
-                    ${isUnlocked ? 'Vào Làm Bài' : 'Nhập Mã VIP'}
-                </button>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             `;
 
-            card.onclick = () => {
-                if (isUnlocked) {
-                    this.openConfigModal(r, false);
-                } else {
-                    this.openVipModal(r);
-                }
-            };
+            let cardsHtml = '';
+            for (let r = stage.start; r <= stage.end; r++) {
+                const isUnlocked = storage.isRoundUnlocked(grade, r);
+                const isFree = r <= 3;
 
-            grid.appendChild(card);
-        }
+                cardsHtml += `
+                    <div class="bg-white rounded-3xl p-5 border ${isUnlocked ? 'border-amber-200 hover:border-amber-400 shadow-sm' : 'border-slate-200 opacity-90'} flex flex-col justify-between space-y-4 transition">
+                        <div class="flex justify-between items-center">
+                            <span class="text-[11px] font-extrabold px-3 py-1 rounded-full ${isFree ? 'bg-emerald-100 text-emerald-700' : isUnlocked ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}">
+                                ${isFree ? 'Miễn Phí ✓' : isUnlocked ? 'Đã Mở' : 'Khóa 🔒'}
+                            </span>
+                            <i data-lucide="${isUnlocked ? 'award' : 'lock'}" class="w-5 h-5 ${isUnlocked ? 'text-amber-500' : 'text-slate-400'}"></i>
+                        </div>
+                        <div class="text-center py-2">
+                            <div class="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center mx-auto mb-2 text-xl shadow-inner">🐝</div>
+                            <h4 class="font-extrabold text-slate-800 text-lg">Chặng ${r}</h4>
+                            <p class="text-xs text-slate-500 mt-0.5">Ôn tập • 30 câu</p>
+                        </div>
+                        <button onclick="app.handleRoundClick(${r}, ${isUnlocked})" class="w-full py-2.5 rounded-2xl font-bold text-xs transition ${
+                            isUnlocked
+                                ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-md shadow-orange-200'
+                                : 'bg-slate-100 hover:bg-amber-100 text-slate-700 border border-slate-200'
+                        }">
+                            ${isUnlocked ? 'Khám Phá ▸' : 'Mở Khóa'}
+                        </button>
+                    </div>
+                `;
+            }
+
+            section.innerHTML = sectionHeader + cardsHtml + `</div>`;
+            container.appendChild(section);
+        });
+
         if (window.lucide) lucide.createIcons();
+    }
+
+    handleRoundClick(round, isUnlocked) {
+        if (isUnlocked) {
+            this.openConfigModal(round, false);
+        } else {
+            this.openVipModal(round);
+        }
     }
 
     renderOfficialExams() {
@@ -116,28 +138,28 @@ class App {
         grid.innerHTML = '';
 
         const exams = [
-            { title: "Vòng Cấp Trường (School Level)", desc: "Vòng sát hạch đầu tiên tại cấp trường. Đòi hỏi sự tập trung cao độ và tính giờ nghiêm ngặt.", icon: "school", color: "from-blue-600 to-indigo-600" },
-            { title: "Vòng Cấp Phường / Quận (District Level)", desc: "Vòng thi loại cấp huyện/quận. Cấu hình chuẩn 100-200 câu hỏi theo quy chế IOE.", icon: "map-pin", color: "from-violet-600 to-purple-600" },
-            { title: "Vòng Cấp Tỉnh / Thành Phố (Provincial Level)", desc: "Vòng thi cấp tỉnh đỉnh cao. Chống gian lận chuyển tab tối đa 3 lần.", icon: "award", color: "from-indigo-600 to-rose-600" },
-            { title: "Vòng Cấp Quốc Gia (National Level)", desc: "Vòng thi chung kết toàn quốc IOE. Vinh danh Thần đồng Tiếng Anh xuất sắc nhất.", icon: "crown", color: "from-amber-500 to-orange-600" }
+            { title: "Vòng Cấp Trường (School Level)", desc: "Vòng sát hạch đầu tiên tại cấp trường. Đòi hỏi sự tập trung cao độ và tính giờ nghiêm ngặt.", icon: "school", color: "from-amber-500 to-orange-600" },
+            { title: "Vòng Cấp Phường / Quận (District Level)", desc: "Vòng thi loại cấp huyện/quận. Cấu hình chuẩn 100-200 câu hỏi theo quy chế IOE.", icon: "map-pin", color: "from-orange-600 to-rose-600" },
+            { title: "Vòng Cấp Tỉnh / Thành Phố (Provincial Level)", desc: "Vòng thi cấp tỉnh đỉnh cao. Chống gian lận chuyển tab tối đa 3 lần.", icon: "award", color: "from-rose-600 to-purple-600" },
+            { title: "Vòng Cấp Quốc Gia (National Level)", desc: "Vòng thi chung kết toàn quốc IOE. Vinh danh Thần đồng Tiếng Anh xuất sắc nhất.", icon: "crown", color: "from-amber-600 to-yellow-600" }
         ];
 
-        exams.forEach((ex, index) => {
+        exams.forEach((ex) => {
             const card = document.createElement('div');
-            card.className = `bg-gradient-to-br ${ex.color} rounded-3xl p-6 text-white shadow-md flex flex-col justify-between space-y-4`;
+            card.className = `bg-gradient-to-br ${ex.color} rounded-3xl p-6 text-white shadow-lg flex flex-col justify-between space-y-4 border-2 border-amber-300`;
             card.innerHTML = `
                 <div class="flex justify-between items-start">
                     <div class="w-12 h-12 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center">
                         <i data-lucide="${ex.icon}" class="w-6 h-6 text-white"></i>
                     </div>
-                    <span class="bg-white/20 backdrop-blur-md text-white text-xs font-bold px-3 py-1 rounded-full">Thi chính thức</span>
+                    <span class="bg-white/25 backdrop-blur-md text-white text-xs font-bold px-3 py-1 rounded-full">Thi chính thức</span>
                 </div>
                 <div>
-                    <h4 class="text-lg font-bold">${ex.title}</h4>
-                    <p class="text-white/80 text-xs mt-1">${ex.desc}</p>
+                    <h4 class="text-lg font-extrabold">${ex.title}</h4>
+                    <p class="text-amber-100 text-xs mt-1 font-medium">${ex.desc}</p>
                 </div>
-                <button class="bg-white hover:bg-white/90 text-slate-900 font-bold py-2.5 px-4 rounded-xl text-sm transition shadow-sm self-start">
-                    Đăng Ký Thi Thử & Vào Thi
+                <button class="bg-white hover:bg-amber-50 text-slate-900 font-extrabold py-2.5 px-4 rounded-2xl text-sm transition shadow-sm self-start">
+                    Đăng Ký Thi Thử & Vào Thi ▸
                 </button>
             `;
             card.querySelector('button').onclick = () => {
@@ -165,7 +187,7 @@ class App {
             storage.unlockAllVip();
             this.closeVipModal();
             alert('🎉 Mở khóa thành công toàn bộ vòng ôn luyện!');
-            this.renderPracticeRounds();
+            this.renderPracticeStages();
         } else {
             alert('❌ Mã VIP không chính xác! Vui lòng thử lại (VD: OLY2025)');
         }
@@ -183,7 +205,7 @@ class App {
 
         counts.forEach(count => {
             const btn = document.createElement('button');
-            btn.className = "bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 font-bold py-3 rounded-2xl border border-indigo-200 transition";
+            btn.className = "bg-amber-50 hover:bg-amber-500 hover:text-white text-amber-900 font-extrabold py-3 rounded-2xl border border-amber-200 transition";
             btn.textContent = `${count} Câu hỏi`;
             btn.onclick = () => {
                 this.closeConfigModal();
@@ -253,7 +275,7 @@ class App {
         let html = `
             <div class="space-y-4">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full">Câu hỏi ${examEngine.currentIndex + 1} / ${examEngine.questions.length}</span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-3 py-1 rounded-full">Câu hỏi ${examEngine.currentIndex + 1} / ${examEngine.questions.length}</span>
                     <span class="text-xs font-semibold text-slate-400">Dạng: ${q.type.toUpperCase()}</span>
                 </div>
                 <h3 class="text-lg font-bold text-slate-800">${q.question}</h3>
@@ -261,11 +283,11 @@ class App {
 
         if (q.audioText) {
             html += `
-                <div class="flex items-center space-x-3 bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100">
-                    <button onclick="audioManager.speak('${q.audioText}')" class="bg-indigo-600 hover:bg-indigo-700 text-white p-3 rounded-xl shadow-sm transition flex items-center space-x-2">
+                <div class="flex items-center space-x-3 bg-amber-50 p-4 rounded-2xl border border-amber-200">
+                    <button onclick="audioManager.speak('${q.audioText}')" class="bg-amber-600 hover:bg-amber-700 text-white p-3 rounded-xl shadow-sm transition flex items-center space-x-2">
                         <i data-lucide="volume-2" class="w-5 h-5"></i> <span class="text-xs font-bold">Phát âm thanh</span>
                     </button>
-                    <span class="text-xs text-indigo-700 font-medium">Bấm để nghe phát âm từ vựng / đoạn hội thoại</span>
+                    <span class="text-xs text-amber-900 font-medium">Bấm để nghe phát âm từ vựng / đoạn hội thoại</span>
                 </div>
             `;
         }
@@ -277,10 +299,10 @@ class App {
                 html += `
                     <button onclick="app.selectOption(${idx})" class="p-4 rounded-2xl border text-left font-semibold transition flex items-center space-x-3 ${
                         isSelected
-                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-200'
-                            : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                            ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white border-orange-500 shadow-md shadow-orange-200'
+                            : 'bg-amber-50/50 hover:bg-amber-50 text-slate-700 border-amber-200'
                     }">
-                        <span class="w-8 h-8 rounded-xl ${isSelected ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700'} flex items-center justify-center font-bold text-sm">${String.fromCharCode(65 + idx)}</span>
+                        <span class="w-8 h-8 rounded-xl ${isSelected ? 'bg-white/20 text-white' : 'bg-amber-200 text-amber-900'} flex items-center justify-center font-bold text-sm">${String.fromCharCode(65 + idx)}</span>
                         <span>${opt}</span>
                     </button>
                 `;
@@ -289,15 +311,15 @@ class App {
         } else if (q.type === 'unscramble' || q.type === 'fill') {
             html += `
                 <div class="pt-2 space-y-3">
-                    <input type="text" id="textAnswerInput" value="${q.userAnswer || ''}" oninput="app.selectTextAnswer(this.value)" placeholder="Nhập câu trả lời của bạn tại đây..." class="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold">
+                    <input type="text" id="textAnswerInput" value="${q.userAnswer || ''}" oninput="app.selectTextAnswer(this.value)" placeholder="Nhập câu trả lời của bạn tại đây..." class="w-full px-4 py-3 rounded-2xl border border-amber-200 focus:outline-none focus:ring-2 focus:ring-amber-500 font-semibold">
                 </div>
             `;
         } else if (q.type === 'matching') {
             html += `<div class="grid grid-cols-2 gap-4 pt-2">`;
             q.pairs.forEach((p, idx) => {
                 html += `
-                    <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex justify-between items-center">
-                        <span class="font-bold text-indigo-700">${p.en}</span>
+                    <div class="p-4 bg-amber-50/50 rounded-2xl border border-amber-200 flex justify-between items-center">
+                        <span class="font-bold text-amber-900">${p.en}</span>
                         <span class="text-slate-400">➔</span>
                         <span class="font-bold text-slate-700">${p.vi}</span>
                     </div>
@@ -312,9 +334,9 @@ class App {
         // Update flag button state
         const btnFlag = document.getElementById('btnFlag');
         if (q.isFlagged) {
-            btnFlag.className = "flex items-center space-x-2 bg-amber-500 text-white px-4 py-2.5 rounded-xl font-semibold shadow-sm transition";
+            btnFlag.className = "flex items-center space-x-2 bg-amber-500 text-white px-4 py-2.5 rounded-2xl font-bold shadow-sm transition";
         } else {
-            btnFlag.className = "flex items-center space-x-2 bg-amber-50 hover:bg-amber-100 text-amber-700 px-4 py-2.5 rounded-xl font-semibold border border-amber-200 transition";
+            btnFlag.className = "flex items-center space-x-2 bg-amber-50 hover:bg-amber-100 text-amber-800 px-4 py-2.5 rounded-2xl font-bold border border-amber-200 transition";
         }
 
         if (window.lucide) lucide.createIcons();
@@ -366,7 +388,7 @@ class App {
             let bgClass = "bg-slate-100 text-slate-700 border border-slate-200";
             if (isAnswered) bgClass = "bg-emerald-500 text-white font-bold";
             if (isFlagged) bgClass = "bg-amber-400 text-white font-bold";
-            if (isCurrent) bgClass += " ring-2 ring-indigo-600 ring-offset-2";
+            if (isCurrent) bgClass += " ring-2 ring-amber-600 ring-offset-2";
 
             btn.className = `w-10 h-10 rounded-xl font-semibold text-xs transition exam-palette-btn flex items-center justify-center ${bgClass}`;
             btn.textContent = idx + 1;
