@@ -1,7 +1,6 @@
 class App {
     constructor() {
         this.activeTab = 'map';
-        this.mapChapterIndex = 0;
         this.selectedRound = null;
         this.isOfficialExam = false;
         this.pendingOfficialExamTitle = null;
@@ -10,26 +9,42 @@ class App {
         this.confirmCallback = null;
 
         this.tigerMessages = [
-            'Cùng chinh phục Tiếng Anh nào!',
-            'Cố lên nhé! Đỉnh cúp vàng đang chờ bạn!',
-            'Bấm vào vòng đang học để nhận sao và xu nhé!',
-            'Hổ con tin bạn sẽ đạt điểm tuyệt đối!',
-            'Ghé Cửa Hàng đổi xu lấy phụ kiện xinh nhé!'
+            'Cố lên bạn ơi!',
+            'Cùng chinh phục 20 vòng nào!',
+            'Cúp vàng Vòng 20 đang chờ bạn!',
+            'Hổ con tin bạn làm được!',
+            'Ghé Cửa Hàng sắm đồ xinh nhé!'
         ];
 
-        this.mapChapters = [
-            { label: 'Vòng 1–5', rounds: [1, 2, 3, 4, 5] },
-            { label: 'Vòng 6–10', rounds: [6, 7, 8, 9, 10] },
-            { label: 'Vòng 11–15', rounds: [11, 12, 13, 14, 15] },
-            { label: 'Vòng 16–18', rounds: [16, 17, 18] }
+        this.mapNodeCoords = [
+            { round: 1, left: '20.5%', top: '92.5%' },
+            { round: 2, left: '36%', top: '86.5%' },
+            { round: 3, left: '56%', top: '86.2%' },
+            { round: 4, left: '77%', top: '83.2%' },
+            { round: 5, left: '69%', top: '76.2%' },
+            { round: 6, left: '50%', top: '74.8%' },
+            { round: 7, left: '31%', top: '72.8%' },
+            { round: 8, left: '19%', top: '68.2%' },
+            { round: 9, left: '22%', top: '61.8%' },
+            { round: 10, left: '36%', top: '56.8%' },
+            { round: 11, left: '54%', top: '54.4%' },
+            { round: 12, left: '72%', top: '51.8%' },
+            { round: 13, left: '79%', top: '46.8%' },
+            { round: 14, left: '62%', top: '43.4%' },
+            { round: 15, left: '42%', top: '43.2%' },
+            { round: 16, left: '22%', top: '38.5%' },
+            { round: 17, left: '33.5%', top: '34%' },
+            { round: 18, left: '63%', top: '34.5%' },
+            { round: 19, left: '48.5%', top: '25.5%' },
+            { round: 20, left: '49.5%', top: '15.2%' }
         ];
 
-        this.nodeCoords = [
-            { left: '24.5%', top: '82%' },
-            { left: '40%', top: '75%' },
-            { left: '56.5%', top: '67.5%' },
-            { left: '57.5%', top: '56%' },
-            { left: '44.5%', top: '49.5%' }
+        this.mapStageLabels = [
+            { cluster: 1, title: 'Xuất phát', left: '80%', top: '91.5%' },
+            { cluster: 2, title: 'Ôn luyện cấp trường', left: '21%', top: '80%' },
+            { cluster: 3, title: 'Ôn luyện cấp phường', left: '80%', top: '59.5%' },
+            { cluster: 4, title: 'Ôn luyện cấp tỉnh', left: '20%', top: '48.5%' },
+            { cluster: 5, title: 'Chinh phục đỉnh cao', left: '21%', top: '22.5%' }
         ];
 
         this.shopCatalog = [
@@ -46,9 +61,8 @@ class App {
 
     init() {
         this.updateHeaderStats();
-        this.renderMapChapters();
         this.renderGradePopover();
-        this.renderMapNodes();
+        this.renderFullMap();
         this.renderGrades();
         this.renderPracticeStages();
         this.renderOfficialExams();
@@ -78,6 +92,7 @@ class App {
         const level = storage.getLevel();
         const progress = storage.getLevelProgress();
         const name = storage.getStudentName();
+        const activeRound = storage.getCurrentActiveRound(grade);
 
         const setText = (id, val) => {
             const el = document.getElementById(id);
@@ -89,6 +104,7 @@ class App {
         setText('headerStudentName', name);
         setText('headerLevelText', `Lv. ${level}`);
         setText('mapGradeLabel', `Lớp ${grade}`);
+        setText('jumpActiveLabel', `Tới Vòng ${activeRound}`);
         setText('shopCoinBalance', `Số dư: ${coins.toLocaleString('en-US')} xu`);
 
         const bar = document.getElementById('levelProgressBar');
@@ -113,32 +129,27 @@ class App {
         const targetEl = document.getElementById(views[tab] || 'mapView');
         if (targetEl) targetEl.classList.remove('hidden');
 
-        const navIds = {
-            map: 'navMap',
-            practice: 'navPractice',
-            exam: 'navExam',
-            shop: 'navShop',
-            rank: 'navRank'
+        document.querySelectorAll('[data-nav]').forEach(btn => {
+            const isActive = btn.dataset.nav === tab;
+            btn.classList.toggle('nav-tab-active', isActive);
+            btn.style.opacity = isActive ? '1' : '0.88';
+        });
+
+        const bottomColors = {
+            map: 'text-[#d99b3c] bg-[#fef5df]',
+            practice: 'text-[#4895d9] bg-[#e6f3fd]',
+            rank: 'text-[#7e62b5] bg-[#f1e9fc]',
+            shop: 'text-[#3c8d64] bg-[#e4f7ec]'
         };
-
-        Object.entries(navIds).forEach(([key, id]) => {
-            const btn = document.getElementById(id);
-            if (!btn) return;
-            if (key === tab) {
-                btn.className = 'nav-pill px-4 py-2 rounded-full font-extrabold text-sm tracking-wide transition whitespace-nowrap shrink-0 bg-[#fef0b8] text-[#7c4a03] border-2 border-[#f3c969] shadow-xs';
-            } else {
-                btn.className = 'nav-pill px-4 py-2 rounded-full font-extrabold text-sm tracking-wide transition whitespace-nowrap shrink-0 bg-[#e6f3fd] hover:bg-[#d5ebfb] text-[#1e3a5f] border-2 border-transparent';
-            }
-        });
-
-        document.querySelectorAll('[data-mob-nav]').forEach(btn => {
-            const isActive = btn.dataset.mobNav === tab;
+        document.querySelectorAll('[data-bottom-nav]').forEach(btn => {
+            const key = btn.dataset.bottomNav;
+            const isActive = key === tab;
             btn.className = isActive
-                ? 'mob-nav-pill px-3.5 py-1.5 rounded-full font-extrabold text-xs whitespace-nowrap shrink-0 bg-[#fef0b8] text-[#7c4a03] border border-[#f3c969]'
-                : 'mob-nav-pill px-3.5 py-1.5 rounded-full font-extrabold text-xs whitespace-nowrap shrink-0 bg-[#e6f3fd] text-[#1e3a5f]';
+                ? `p-2 rounded-2xl transition flex items-center justify-center ${bottomColors[key] || 'text-amber-600 bg-amber-50'}`
+                : 'p-2 rounded-2xl transition flex items-center justify-center text-[#8b98a9] hover:text-[#5c6b7c]';
         });
 
-        if (tab === 'map') this.renderMapNodes();
+        if (tab === 'map') this.renderFullMap();
         if (tab === 'practice') this.renderPracticeStages();
         if (tab === 'shop') this.renderShop();
         if (tab === 'rank') this.renderLeaderboardAndHistory();
@@ -173,37 +184,62 @@ class App {
         }
     }
 
-    renderMapChapters() {
-        const desktop = document.getElementById('mapChapterTabs');
-        const mobile = document.getElementById('mapChapterTabsMobile');
-
-        const buildButtons = (container, isMobile) => {
-            if (!container) return;
-            container.innerHTML = '';
-            this.mapChapters.forEach((ch, idx) => {
-                const active = idx === this.mapChapterIndex;
-                const btn = document.createElement('button');
-                btn.className = isMobile
-                    ? `px-3 py-1.5 rounded-full text-xs font-extrabold transition ${active ? 'bg-amber-400 text-[#4a3008] shadow-xs' : 'bg-white text-[#1e3a5f] border border-sky-200'}`
-                    : `px-3 py-1 rounded-full text-xs font-extrabold transition whitespace-nowrap ${active ? 'bg-amber-400 text-[#4a3008]' : 'text-[#1e3a5f] hover:bg-sky-100'}`;
-                btn.textContent = ch.label;
-                btn.onclick = () => {
-                    this.mapChapterIndex = idx;
-                    this.renderMapChapters();
-                    this.renderMapNodes();
-                };
-                container.appendChild(btn);
-            });
-        };
-
-        buildButtons(desktop, false);
-        buildButtons(mobile, true);
+    scrollToActiveRound() {
+        const activeRound = storage.getCurrentActiveRound(storage.getGrade());
+        const target = document.querySelector(`[data-round="${activeRound}"]`);
+        if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
     }
 
-    getNodeIconSvg(status) {
+    getRoundStatus(grade, roundNum, activeRound) {
+        const isCompleted = storage.isRoundCompleted(grade, roundNum);
+        const isUnlocked = storage.isRoundUnlocked(grade, roundNum);
+        if (isCompleted) return { status: 'done', isUnlocked: true };
+        if (roundNum === activeRound && isUnlocked) return { status: 'current', isUnlocked: true };
+        if (isUnlocked) return { status: 'unlocked', isUnlocked: true };
+        return { status: 'locked', isUnlocked: false };
+    }
+
+    getTrophySvg() {
+        return `
+            <svg class="w-[clamp(74px,11vw,140px)] h-auto drop-shadow-md animate-float-gentle -mb-1" viewBox="0 0 180 128" fill="none">
+                <path class="animate-sparkle" d="M38 40l3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8z" fill="#fde047" stroke="#92400e" stroke-width="1.3"/>
+                <path class="animate-sparkle" d="M142 20l2.5 6.5 6.5 2.5-6.5 2.5-2.5 6.5-2.5-6.5-6.5-2.5 6.5-2.5 2.5-6.5z" fill="#fde047" stroke="#92400e" stroke-width="1.3"/>
+                <path d="M62 24C44 24 42 50 58 56" stroke="#78350f" stroke-width="7" stroke-linecap="round"/>
+                <path d="M62 24C44 24 42 50 58 56" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M118 24C136 24 138 50 122 56" stroke="#78350f" stroke-width="7" stroke-linecap="round"/>
+                <path d="M118 24C136 24 138 50 122 56" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M60 18H120V44C120 64 106 76 90 76C74 76 60 64 60 44V18Z" fill="url(#trophyGrad20)" stroke="#6b3b10" stroke-width="3"/>
+                <ellipse cx="90" cy="18" rx="30" ry="6" fill="#fef08a" stroke="#6b3b10" stroke-width="2.5"/>
+                <path d="M90 34l3.5 7 7.8 1.1-5.6 5.5 1.3 7.7L90 51.6 83 55.3l1.3-7.7-5.6-5.5 7.8-1.1L90 34z" fill="#fef08a" stroke="#854d0e" stroke-width="1.8" stroke-linejoin="round"/>
+                <rect x="83" y="75" width="14" height="14" rx="3" fill="#f59e0b" stroke="#6b3b10" stroke-width="2.5"/>
+                <path d="M68 89H112L116 99H64L68 89Z" fill="#d97706" stroke="#6b3b10" stroke-width="2.5" stroke-linejoin="round"/>
+                <path d="M22 93C50 112 130 112 158 93L150 114C124 128 56 128 30 114L22 93Z" fill="url(#ribbonGrad20)" stroke="#6b3b10" stroke-width="2.6" stroke-linejoin="round"/>
+                <text x="90" y="116" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-weight="800" font-size="14" fill="#5b3410">VÒNG 20 · QUỐC GIA</text>
+                <defs>
+                    <linearGradient id="trophyGrad20" x1="60" y1="18" x2="120" y2="76" gradientUnits="userSpaceOnUse">
+                        <stop stop-color="#fde047"/>
+                        <stop offset="0.5" stop-color="#fbbf24"/>
+                        <stop offset="1" stop-color="#d97706"/>
+                    </linearGradient>
+                    <linearGradient id="ribbonGrad20" x1="22" y1="93" x2="158" y2="122" gradientUnits="userSpaceOnUse">
+                        <stop stop-color="#fcd34d"/>
+                        <stop offset="0.5" stop-color="#fef08a"/>
+                        <stop offset="1" stop-color="#f59e0b"/>
+                    </linearGradient>
+                </defs>
+            </svg>
+        `;
+    }
+
+    getNodeIconSvg(status, roundNum) {
+        if (roundNum === 20) {
+            return this.getTrophySvg();
+        }
         if (status === 'done') {
             return `
-                <svg class="w-[clamp(26px,3vw,42px)] h-auto -mb-2.5 drop-shadow-sm relative z-10" viewBox="0 0 42 36" fill="none">
+                <svg class="w-[clamp(18px,2.8vw,32px)] h-auto -mb-1.5 drop-shadow-sm relative z-10" viewBox="0 0 42 36" fill="none">
                     <path d="M6 19L16 29L36 7" stroke="#2f5d38" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
                     <path d="M6 19L16 29L36 7" stroke="#4ade80" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
@@ -211,7 +247,7 @@ class App {
         }
         if (status === 'current') {
             return `
-                <svg class="w-[clamp(30px,3.6vw,50px)] h-auto -mb-2 drop-shadow-sm relative z-10 animate-float-gentle" viewBox="0 0 54 48" fill="none">
+                <svg class="w-[clamp(22px,3.3vw,38px)] h-auto -mb-1.5 drop-shadow-sm relative z-10 animate-float-gentle" viewBox="0 0 54 48" fill="none">
                     <path class="animate-sparkle" d="M10 18l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5z" fill="#fde047" stroke="#92400e" stroke-width="1"/>
                     <path d="M24 44V8" stroke="#5b4032" stroke-width="3.5" stroke-linecap="round"/>
                     <path d="M25 10C32 7 38 13 46 11C43 16 44 21 47 25C39 27 32 22 25 25V10Z" fill="#fb923c" stroke="#5b4032" stroke-width="2.5" stroke-linejoin="round"/>
@@ -220,73 +256,95 @@ class App {
         }
         if (status === 'locked') {
             return `
-                <svg class="w-[clamp(22px,2.6vw,36px)] h-auto -mb-2 drop-shadow-sm relative z-10" viewBox="0 0 36 40" fill="none">
-                    <path d="M11 17V12C11 8.1 14.1 5 18 5C21.9 5 25 8.1 25 12V17" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
-                    <rect x="7" y="16" width="22" height="19" rx="5" fill="#cbd5e1" stroke="#475569" stroke-width="2.5"/>
-                    <circle cx="18" cy="24" r="2.3" fill="#475569"/>
-                    <path d="M18 26V30" stroke="#475569" stroke-width="2.3" stroke-linecap="round"/>
+                <svg class="w-[clamp(15px,2.2vw,24px)] h-auto -mb-1.5 relative z-10" viewBox="0 0 36 40" fill="none">
+                    <path d="M12 17V12.5C12 9 14.7 6.2 18 6.2C21.3 6.2 24 9 24 12.5V17" stroke="#7c90a6" stroke-width="3.2" stroke-linecap="round"/>
+                    <rect x="7.5" y="16" width="21" height="18" rx="5" fill="#e6eff7" stroke="#7c90a6" stroke-width="2.4"/>
+                    <circle cx="18" cy="24" r="2.1" fill="#7c90a6"/>
+                    <path d="M18 26V29.5" stroke="#7c90a6" stroke-width="2.1" stroke-linecap="round"/>
                 </svg>
             `;
         }
         return '';
     }
 
-    renderMapNodes() {
-        const layer = document.getElementById('mapNodesLayer');
+    createRoundNodeButton(roundNum, left, top, grade, activeRound) {
+        const { status, isUnlocked } = this.getRoundStatus(grade, roundNum, activeRound);
+        const clusterId = Math.ceil(roundNum / 4);
+        const stateModifier = status === 'current'
+            ? 'stone-state-current'
+            : status === 'locked'
+                ? 'stone-state-locked'
+                : '';
+
+        let badgeHtml = '';
+        if (roundNum === 1) {
+            badgeHtml = `
+                <span class="stone-badge-pill text-emerald-700 border-emerald-300">
+                    <span class="w-3 h-3 rounded-full bg-emerald-500 text-white inline-flex items-center justify-center text-[8px]">${status === 'done' ? '✓' : '⚑'}</span>
+                    <span>Xuất phát</span>
+                </span>
+            `;
+        } else if (status === 'current') {
+            badgeHtml = `
+                <span class="stone-badge-pill text-amber-800 border-amber-300">
+                    <span class="text-amber-500">★</span>
+                    <span>Đang học</span>
+                </span>
+            `;
+        } else if (status === 'done') {
+            badgeHtml = `
+                <span class="stone-badge-pill text-emerald-700 border-emerald-200">
+                    <span class="w-3 h-3 rounded-full bg-emerald-500 text-white inline-flex items-center justify-center text-[8px]">✓</span>
+                    <span>Xong</span>
+                </span>
+            `;
+        }
+
+        const btn = document.createElement('button');
+        btn.className = 'map-node flex flex-col items-center focus-visible:outline-2 focus-visible:outline-sky-500 rounded-2xl';
+        btn.style.left = left;
+        btn.style.top = top;
+        btn.dataset.round = String(roundNum);
+        btn.setAttribute('aria-label', `Vòng ${roundNum}`);
+
+        if (roundNum === 20) {
+            btn.innerHTML = `
+                ${this.getTrophySvg()}
+                ${status === 'done' ? '<span class="stone-badge-pill text-emerald-700 border-emerald-200">✓ Đã chinh phục</span>' : ''}
+            `;
+        } else {
+            btn.innerHTML = `
+                ${this.getNodeIconSvg(status, roundNum)}
+                <div class="stone-disc stone-cluster-${clusterId} ${stateModifier}">VÒNG ${roundNum}</div>
+                ${badgeHtml}
+            `;
+        }
+
+        btn.onclick = () => this.handleRoundClick(roundNum, isUnlocked);
+        return btn;
+    }
+
+    renderFullMap() {
+        const layer = document.getElementById('unifiedMapLayer');
         if (!layer) return;
         layer.innerHTML = '';
 
         const grade = storage.getGrade();
         const activeRound = storage.getCurrentActiveRound(grade);
-        const chapter = this.mapChapters[this.mapChapterIndex] || this.mapChapters[0];
 
-        chapter.rounds.forEach((roundNum, idx) => {
-            const coord = this.nodeCoords[idx];
-            if (!coord) return;
+        this.mapStageLabels.forEach(item => {
+            const plaque = document.createElement('div');
+            plaque.className = `stage-pill signpost-cluster-${item.cluster}`;
+            plaque.style.left = item.left;
+            plaque.style.top = item.top;
+            plaque.textContent = item.title;
+            layer.appendChild(plaque);
+        });
 
-            const isCompleted = storage.isRoundCompleted(grade, roundNum);
-            const isUnlocked = storage.isRoundUnlocked(grade, roundNum);
-            let status = 'locked';
-            if (isCompleted) status = 'done';
-            else if (roundNum === activeRound && isUnlocked) status = 'current';
-            else if (isUnlocked) status = 'unlocked';
-
-            const stoneClass = {
-                done: 'stone-done',
-                current: 'stone-current',
-                unlocked: 'stone-unlocked',
-                locked: 'stone-locked'
-            }[status];
-
-            let statusPill = '';
-            if (status === 'done') {
-                statusPill = `
-                    <span class="stone-badge-pill text-emerald-700 border-emerald-200">
-                        <span class="w-3.5 h-3.5 rounded-full bg-emerald-500 text-white inline-flex items-center justify-center text-[9px]">✓</span>
-                        <span>Đã hoàn thành</span>
-                    </span>
-                `;
-            } else if (status === 'current') {
-                statusPill = `
-                    <span class="stone-badge-pill text-amber-800 border-amber-300">
-                        <span class="text-amber-500">★</span>
-                        <span>Đang học</span>
-                    </span>
-                `;
-            }
-
-            const btn = document.createElement('button');
-            btn.className = 'map-node flex flex-col items-center focus-visible:outline-2 focus-visible:outline-sky-500 rounded-2xl';
-            btn.style.left = coord.left;
-            btn.style.top = coord.top;
-            btn.setAttribute('aria-label', `Vòng ${roundNum}`);
-            btn.innerHTML = `
-                ${this.getNodeIconSvg(status)}
-                <div class="stone-disc ${stoneClass}">VÒNG ${roundNum}</div>
-                ${statusPill}
-            `;
-            btn.onclick = () => this.handleRoundClick(roundNum, isUnlocked);
-            layer.appendChild(btn);
+        this.mapNodeCoords.forEach(item => {
+            layer.appendChild(
+                this.createRoundNodeButton(item.round, item.left, item.top, grade, activeRound)
+            );
         });
     }
 
@@ -334,14 +392,16 @@ class App {
         const grade = storage.getGrade();
         const activeRound = storage.getCurrentActiveRound(grade);
 
-        const stages = [
-            { title: 'Đảo Khởi Động (Vòng 1 – 5)', subtitle: 'Làm quen từ vựng và mẫu câu cơ bản', start: 1, end: 5 },
-            { title: 'Rừng Xanh Thông Thái (Vòng 6 – 10)', subtitle: 'Rèn luyện nghe hiểu và ngữ pháp trọng tâm', start: 6, end: 10 },
-            { title: 'Vịnh Thử Thách (Vòng 11 – 15)', subtitle: 'Luyện tập tổng hợp cấp trường & quận', start: 11, end: 15 },
-            { title: 'Đỉnh Cúp Vàng (Vòng 16 – 18)', subtitle: 'Chinh phục đề thi cấp tỉnh & quốc gia', start: 16, end: 18 }
-        ];
+        const clusterStyles = {
+            1: { card: 'bg-emerald-50/60 border-emerald-200', title: 'text-emerald-800', btn: 'bg-emerald-500 hover:bg-emerald-600 text-white' },
+            2: { card: 'bg-purple-50/60 border-purple-200', title: 'text-purple-800', btn: 'bg-purple-500 hover:bg-purple-600 text-white' },
+            3: { card: 'bg-sky-50/60 border-sky-200', title: 'text-sky-800', btn: 'bg-sky-500 hover:bg-sky-600 text-white' },
+            4: { card: 'bg-rose-50/60 border-rose-200', title: 'text-rose-800', btn: 'bg-rose-500 hover:bg-rose-600 text-white' },
+            5: { card: 'bg-amber-50/70 border-amber-300', title: 'text-amber-800', btn: 'bg-amber-400 hover:bg-amber-500 text-[#4a3008]' }
+        };
 
-        stages.forEach(stage => {
+        questionManager.stages.forEach(stage => {
+            const theme = clusterStyles[stage.id] || clusterStyles[1];
             const section = document.createElement('div');
             section.className = 'space-y-3';
 
@@ -351,25 +411,32 @@ class App {
                 const isUnlocked = storage.isRoundUnlocked(grade, r);
                 const isCurrent = r === activeRound && isUnlocked && !isDone;
 
-                const statusText = isDone ? 'Đã hoàn thành' : isCurrent ? 'Đang học' : isUnlocked ? 'Sẵn sàng' : 'Chưa mở khóa';
-                const statusColor = isDone ? 'text-emerald-700' : isCurrent ? 'text-amber-700' : isUnlocked ? 'text-sky-700' : 'text-slate-400';
+                const statusText = r === 1 && !isDone
+                    ? 'Xuất phát'
+                    : r === 20
+                        ? (isDone ? 'Đã giành cúp' : 'Cúp Quốc gia')
+                        : isDone
+                            ? 'Đã hoàn thành'
+                            : isCurrent
+                                ? 'Đang học'
+                                : isUnlocked
+                                    ? 'Sẵn sàng'
+                                    : 'Chưa mở khóa';
+
+                const statusColor = isDone ? 'text-emerald-700' : isCurrent || r === 20 ? 'text-amber-700' : isUnlocked ? theme.title : 'text-slate-400';
 
                 cardsHtml += `
-                    <div class="bg-white rounded-3xl p-5 border-2 ${isCurrent ? 'border-amber-400 shadow-md' : isUnlocked ? 'border-sky-100 hover:border-sky-300 shadow-xs' : 'border-slate-200 opacity-85'} flex flex-col justify-between gap-4 transition">
+                    <div class="rounded-3xl p-5 border-2 ${isCurrent ? 'bg-white border-amber-400 shadow-md' : `${theme.card} ${isUnlocked ? 'shadow-xs' : 'opacity-80'}`} flex flex-col justify-between gap-4 transition">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-extrabold ${statusColor}">${statusText}</span>
-                            <i data-lucide="${isDone ? 'check-circle-2' : isUnlocked ? 'flag' : 'lock'}" class="w-4 h-4 ${statusColor}"></i>
+                            <i data-lucide="${r === 20 ? 'trophy' : isDone ? 'check-circle-2' : isUnlocked ? 'flag' : 'lock'}" class="w-4 h-4 ${statusColor}"></i>
                         </div>
                         <div class="text-center py-1">
                             <div class="font-display text-xl font-extrabold text-[#1e3a5f]">Vòng ${r}</div>
-                            <p class="text-xs text-slate-500 font-semibold mt-0.5">Lớp ${grade} · 30–200 câu</p>
+                            <p class="text-xs text-slate-600 font-semibold mt-0.5">Lớp ${grade} · ${stage.name}</p>
                         </div>
                         <button onclick="app.handleRoundClick(${r}, ${isUnlocked})" class="w-full py-2.5 rounded-2xl font-extrabold text-xs transition ${
-                            isCurrent
-                                ? 'bg-amber-400 hover:bg-amber-500 text-[#4a3008]'
-                                : isUnlocked
-                                    ? 'bg-sky-500 hover:bg-sky-600 text-white'
-                                    : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                            isUnlocked ? theme.btn : 'bg-white/80 hover:bg-white text-slate-600 border border-slate-200'
                         }">
                             ${isDone ? 'Ôn Lại Vòng' : isUnlocked ? 'Vào Học Ngay' : 'Mở Khóa'}
                         </button>
@@ -378,11 +445,8 @@ class App {
             }
 
             section.innerHTML = `
-                <div>
-                    <h3 class="font-display text-xl font-extrabold text-[#1e3a5f]">${stage.title}</h3>
-                    <p class="text-xs text-slate-500 font-semibold">${stage.subtitle}</p>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">${cardsHtml}</div>
+                <h3 class="font-display text-xl font-extrabold ${theme.title}">Chặng ${stage.id}: ${stage.name} (Vòng ${stage.start} – ${stage.end})</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">${cardsHtml}</div>
             `;
             container.appendChild(section);
         });
@@ -394,12 +458,13 @@ class App {
         const grid = document.getElementById('officialExamsGrid');
         if (!grid) return;
         grid.innerHTML = '';
+        const grade = storage.getGrade();
 
         const exams = [
-            { title: 'Vòng Cấp Trường', desc: 'Bài thi sát hạch đầu tiên với đồng hồ bấm giờ tiêu chuẩn.', icon: 'school', accent: 'bg-sky-50 border-sky-200 text-sky-700' },
-            { title: 'Vòng Cấp Quận / Huyện', desc: 'Cấu trúc 100 câu hỏi tổng hợp nghe, từ vựng và ngữ pháp.', icon: 'map-pin', accent: 'bg-emerald-50 border-emerald-200 text-emerald-700' },
-            { title: 'Vòng Cấp Tỉnh / Thành Phố', desc: 'Thi đấu nghiêm ngặt với cơ chế giám sát rời màn hình.', icon: 'award', accent: 'bg-amber-50 border-amber-200 text-amber-700' },
-            { title: 'Vòng Chung Kết Quốc Gia', desc: 'Chinh phục chiếc cúp vàng danh giá nhất của OlyKids.', icon: 'trophy', accent: 'bg-orange-50 border-orange-200 text-orange-700' }
+            { title: 'Vòng Cấp Trường', round: 5, fileCode: `l${grade}c2`, desc: 'Bài thi sát hạch đầu tiên với đồng hồ bấm giờ tiêu chuẩn.', icon: 'school', accent: 'bg-sky-50 border-sky-200 text-sky-700' },
+            { title: 'Vòng Cấp Phường / Quận', round: 9, fileCode: `l${grade}c3`, desc: 'Cấu trúc đề tổng hợp nghe, từ vựng và ngữ pháp.', icon: 'map-pin', accent: 'bg-emerald-50 border-emerald-200 text-emerald-700' },
+            { title: 'Vòng Cấp Tỉnh / Thành Phố', round: 13, fileCode: `l${grade}c4`, desc: 'Thi đấu nghiêm ngặt với cơ chế giám sát rời màn hình.', icon: 'award', accent: 'bg-amber-50 border-amber-200 text-amber-700' },
+            { title: 'Chinh Phục Đỉnh Cao (Quốc Gia)', round: 20, fileCode: `l${grade}c5`, desc: 'Chinh phục chiếc cúp vàng danh giá nhất tại Vòng 20.', icon: 'trophy', accent: 'bg-orange-50 border-orange-200 text-orange-700' }
         ];
 
         exams.forEach(ex => {
@@ -410,7 +475,7 @@ class App {
                     <div class="w-12 h-12 rounded-2xl border ${ex.accent} flex items-center justify-center shrink-0">
                         <i data-lucide="${ex.icon}" class="w-6 h-6"></i>
                     </div>
-                    <span class="text-xs font-extrabold text-slate-400">Thi chính thức</span>
+                    <span class="text-xs font-mono font-extrabold text-sky-700">${ex.fileCode}</span>
                 </div>
                 <div>
                     <h4 class="font-display text-xl font-extrabold text-[#1e3a5f]">${ex.title}</h4>
@@ -420,7 +485,7 @@ class App {
                     Đăng Ký & Vào Thi
                 </button>
             `;
-            card.querySelector('button').onclick = () => this.openOfficialExamModal(ex.title);
+            card.querySelector('button').onclick = () => this.openOfficialExamModal(ex.title, ex.round);
             grid.appendChild(card);
         });
 
@@ -514,7 +579,7 @@ class App {
                 hist.innerHTML = `
                     <div class="text-center py-10 bg-sky-50/60 rounded-2xl border border-dashed border-sky-200 space-y-2">
                         <p class="font-extrabold text-[#1e3a5f]">Chưa có lượt làm bài nào</p>
-                        <p class="text-xs text-slate-500 font-semibold">Quay lại Bản Đồ và thử sức với Vòng 2 cùng Hổ Con nhé!</p>
+                        <p class="text-xs text-slate-500 font-semibold">Quay lại Bản Đồ và thử sức cùng Hổ Con nhé!</p>
                         <button onclick="app.switchTab('map')" class="mt-2 bg-amber-400 hover:bg-amber-500 text-[#4a3008] font-extrabold text-xs px-4 py-2 rounded-full transition">Về Bản Đồ</button>
                     </div>
                 `;
@@ -538,9 +603,10 @@ class App {
     refreshAllViews() {
         this.updateHeaderStats();
         this.renderGradePopover();
-        this.renderMapNodes();
+        this.renderFullMap();
         this.renderGrades();
         this.renderPracticeStages();
+        this.renderOfficialExams();
         this.renderShop();
         this.renderLeaderboardAndHistory();
     }
@@ -576,7 +642,7 @@ class App {
             storage.unlockAllVip();
             this.closeVipModal();
             this.refreshAllViews();
-            this.showToast('Mở khóa thành công toàn bộ 18 vòng ôn luyện!', 'success');
+            this.showToast('Mở khóa thành công toàn bộ 20 vòng ôn luyện!', 'success');
         } else {
             this.showToast('Mã VIP chưa đúng. Hãy thử mã OLY2025 nhé!', 'error');
         }
@@ -591,7 +657,9 @@ class App {
         if (!modal || !optionsContainer) return;
 
         const grade = storage.getGrade();
-        if (title) title.textContent = `Lớp ${grade} · Vòng ${round}`;
+        const stage = questionManager.getStageForRound(round);
+        const fileCode = questionManager.getExamFileCode(grade, round);
+        if (title) title.textContent = `Lớp ${grade} · Vòng ${round} (${stage.name} · ${fileCode})`;
         optionsContainer.innerHTML = '';
 
         const counts = grade === 1 ? [30, 100] : [10, 30, 50, 100];
@@ -618,8 +686,9 @@ class App {
         }
     }
 
-    openOfficialExamModal(examTitle) {
+    openOfficialExamModal(examTitle, round = 20) {
         this.pendingOfficialExamTitle = examTitle;
+        this.selectedRound = round;
         const heading = document.getElementById('officialModalHeading');
         const nameInput = document.getElementById('examStudentName');
         const classInput = document.getElementById('examStudentClass');
@@ -654,18 +723,20 @@ class App {
         }
 
         this.closeOfficialExamModal();
-        this.startExamSession(1, 30, true, {
+        this.startExamSession(this.selectedRound || 20, 30, true, {
             name,
             studentClass,
             school,
             sessionCode,
-            examTitle: this.pendingOfficialExamTitle || 'Vòng Chung Kết OlyKids'
+            examTitle: this.pendingOfficialExamTitle || 'Chinh Phục Đỉnh Cao (Quốc Gia)'
         });
     }
 
-    startExamSession(round, count, isOfficial, examInfo = {}) {
+    async startExamSession(round, count, isOfficial, examInfo = {}) {
         const grade = storage.getGrade();
-        const questions = questionManager.getQuestions(grade, round, count);
+        const stage = questionManager.getStageForRound(round);
+        const fileCode = questionManager.getExamFileCode(grade, round);
+        const questions = await questionManager.loadQuestions(grade, round, count);
         examEngine.startExam(questions, isOfficial, examInfo, round, grade);
 
         ['mapView', 'practiceView', 'officialView', 'shopView', 'rankView', 'resultsView'].forEach(id => {
@@ -676,7 +747,11 @@ class App {
 
         const roundTitle = document.getElementById('examRoundTitle');
         const gradeTitle = document.getElementById('examGradeTitle');
-        if (roundTitle) roundTitle.textContent = isOfficial ? examInfo.examTitle : `Vòng Ôn Luyện ${round}`;
+        if (roundTitle) {
+            roundTitle.textContent = isOfficial
+                ? `${examInfo.examTitle} · Đề ${fileCode}`
+                : `Vòng ${round} · ${stage.name} (${fileCode})`;
+        }
         if (gradeTitle) gradeTitle.textContent = `Khối Lớp ${grade} · Tiếng Anh OlyKids`;
 
         this.renderCurrentQuestion();

@@ -118,7 +118,7 @@ class StorageManager {
     completeRound(grade, round) {
         if (!this.data.completedRounds) this.data.completedRounds = {};
         this.data.completedRounds[`g_${grade}_r_${round}`] = true;
-        if (round < 18) {
+        if (round < 20) {
             this.unlockRound(grade, round + 1);
         }
         this.save();
@@ -132,12 +132,12 @@ class StorageManager {
     }
 
     getCurrentActiveRound(grade) {
-        for (let r = 1; r <= 18; r++) {
+        for (let r = 1; r <= 20; r++) {
             if (this.isRoundUnlocked(grade, r) && !this.isRoundCompleted(grade, r)) {
                 return r;
             }
         }
-        return 18;
+        return 20;
     }
 
     unlockRound(grade, round) {

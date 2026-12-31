@@ -12,170 +12,112 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-    <!-- TOP NAVIGATION BAR -->
-    <header class="bg-white/95 backdrop-blur-md border-b border-sky-100 shadow-sm sticky top-0 z-40">
-        <div class="max-w-[1400px] mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 sm:gap-6">
-
-            <!-- Brand Logo -->
-            <button onclick="app.switchTab('map')" class="flex items-center gap-1.5 shrink-0 focus-visible:outline-2 focus-visible:outline-sky-500 rounded-xl py-0.5" aria-label="Về Bản Đồ OlyKids">
-                <div class="relative flex items-baseline select-none leading-none">
-                    <svg class="w-4 h-4 absolute -top-2.5 left-[44%] text-amber-400 drop-shadow-sm" viewBox="0 0 24 24" fill="currentColor" stroke="#5b4032" stroke-width="1.6">
-                        <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/>
-                    </svg>
-                    <span class="logo-letter text-2xl sm:text-[28px] text-[#ff6b6b]">O</span>
-                    <span class="logo-letter text-2xl sm:text-[28px] text-[#ff9f43]">L</span>
-                    <span class="logo-letter text-2xl sm:text-[28px] text-[#feca57] mr-1.5">Y</span>
-                    <span class="logo-letter text-2xl sm:text-[28px] text-[#ff6b9d]">K</span>
-                    <span class="logo-letter text-2xl sm:text-[28px] text-[#54a0ff]">I</span>
-                    <span class="logo-letter text-2xl sm:text-[28px] text-[#1dd1a1]">D</span>
-                    <span class="logo-letter text-2xl sm:text-[28px] text-[#ffb142]">S</span>
-                </div>
-                <svg class="w-5 h-5 hidden sm:block -mt-1 shrink-0" viewBox="0 0 28 28" fill="none">
-                    <path d="M22 4C15 5 9 11 6 22C11 20 18 15 22 4Z" fill="#ffd8e4" stroke="#5b4032" stroke-width="1.8" stroke-linejoin="round"/>
-                    <path d="M6 22L17 11" stroke="#5b4032" stroke-width="1.6" stroke-linecap="round"/>
-                </svg>
-            </button>
-
-            <!-- Center Navigation Tabs -->
-            <nav class="hidden lg:flex items-center gap-2.5" aria-label="Điều hướng chính">
-                <button id="navMap" onclick="app.switchTab('map')" class="nav-pill px-4 py-2 rounded-full font-extrabold text-sm tracking-wide transition whitespace-nowrap shrink-0">BẢN ĐỒ</button>
-                <button id="navPractice" onclick="app.switchTab('practice')" class="nav-pill px-4 py-2 rounded-full font-extrabold text-sm tracking-wide transition whitespace-nowrap shrink-0">LUYỆN TẬP</button>
-                <button id="navExam" onclick="app.switchTab('exam')" class="nav-pill px-4 py-2 rounded-full font-extrabold text-sm tracking-wide transition whitespace-nowrap shrink-0">THI ĐẤU</button>
-                <button id="navShop" onclick="app.switchTab('shop')" class="nav-pill px-4 py-2 rounded-full font-extrabold text-sm tracking-wide transition whitespace-nowrap shrink-0">CỬA HÀNG</button>
-                <button id="navRank" onclick="app.switchTab('rank')" class="nav-pill px-4 py-2 rounded-full font-extrabold text-sm tracking-wide transition whitespace-nowrap shrink-0">BẢNG XẾP HẠNG</button>
-            </nav>
-
-            <!-- Right Metrics & Profile -->
-            <div class="flex items-center gap-2.5 sm:gap-4 shrink-0">
-                <div class="flex items-center gap-1.5" title="Tổng số sao tích lũy">
-                    <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="#ffd43b" stroke="#8a5a12" stroke-width="1.7" stroke-linejoin="round">
-                        <path d="M12 2.5l2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.06l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.5z"/>
-                    </svg>
-                    <span id="starDisplay" class="font-extrabold text-base sm:text-lg text-[#1e3a5f] tabular-nums">240</span>
-                </div>
-
-                <div class="flex items-center gap-1.5" title="Số xu hiện có">
-                    <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24">
-                        <circle cx="12" cy="12" r="9.5" fill="#ffd43b" stroke="#8a5a12" stroke-width="1.8"/>
-                        <circle cx="12" cy="12" r="6.5" fill="#ffbe2e" stroke="#d97706" stroke-width="1"/>
-                        <text x="12" y="15.5" text-anchor="middle" font-size="9" font-weight="900" fill="#8a5a12">$</text>
-                    </svg>
-                    <span id="coinDisplay" class="font-extrabold text-base sm:text-lg text-[#1e3a5f] tabular-nums">1,500</span>
-                </div>
-
-                <button onclick="app.openProfileModal()" class="flex items-center gap-2.5 pl-1 pr-2 py-1 rounded-full hover:bg-sky-50 transition text-left shrink-0 focus-visible:outline-2 focus-visible:outline-sky-500" title="Chỉnh sửa hồ sơ và khối lớp">
-                    <div class="w-10 h-10 rounded-full overflow-hidden border-2 border-sky-300 bg-amber-100 shrink-0 shadow-sm">
-                        <img src="./images/student_avatar.jpg" alt="Ảnh đại diện học sinh" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.style.display='none'; this.parentElement.innerHTML='<span class=\'w-full h-full flex items-center justify-center font-extrabold text-amber-800\'>BN</span>';"/>
-                    </div>
-                    <div class="hidden sm:block leading-tight">
-                        <div id="headerStudentName" class="font-extrabold text-sm text-[#1e3a5f] tracking-tight whitespace-nowrap">BẢO NAM</div>
-                        <div class="flex items-center gap-1.5 mt-0.5">
-                            <span id="headerLevelText" class="bg-amber-400 text-white font-extrabold text-[10px] px-1.5 py-0.5 rounded-md leading-none whitespace-nowrap">Lv. 3</span>
-                            <div class="w-12 h-2 bg-slate-200 rounded-full overflow-hidden">
-                                <div id="levelProgressBar" class="h-full bg-amber-400 rounded-full transition-all" style="width: 45%"></div>
-                            </div>
-                        </div>
+    <!-- TOP HEADER -->
+    <header class="sticky top-0 z-40 shadow-xs">
+        <!-- Row 1: Warm Cream Brand & Stats Bar -->
+        <div class="bg-[#fffcf5] border-b border-[#f0e8d8]">
+            <div class="max-w-[1100px] mx-auto px-3.5 sm:px-6 py-2.5 flex items-center justify-between gap-2.5 sm:gap-5">
+                <button onclick="app.switchTab('map')" class="flex items-center gap-1 shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400 rounded-xl py-0.5" aria-label="Về Bản Đồ OlyKids">
+                    <div class="relative flex items-baseline select-none leading-none">
+                        <svg class="w-4 h-4 absolute -top-3 left-[44%] text-[#ffd44d] drop-shadow-xs" viewBox="0 0 24 24" fill="currentColor" stroke="#614231" stroke-width="1.6">
+                            <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/>
+                        </svg>
+                        <span class="logo-letter text-[24px] sm:text-[29px] text-[#ff7b7b]">O</span>
+                        <span class="logo-letter text-[24px] sm:text-[29px] text-[#ffb35c]">L</span>
+                        <span class="logo-letter text-[24px] sm:text-[29px] text-[#ffd95e] mr-1.5">Y</span>
+                        <span class="logo-letter text-[24px] sm:text-[29px] text-[#ff82b8]">K</span>
+                        <span class="logo-letter text-[24px] sm:text-[29px] text-[#6cb8ff]">I</span>
+                        <span class="logo-letter text-[24px] sm:text-[29px] text-[#4cd8b0]">D</span>
+                        <span class="logo-letter text-[24px] sm:text-[29px] text-[#ffb85c]">S</span>
                     </div>
                 </button>
+
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <div class="flex items-center gap-1.5 bg-[#fdf1d6] px-2.5 sm:px-3.5 py-1.5 rounded-full" title="Tổng số sao tích lũy">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5 shrink-0" viewBox="0 0 24 24" fill="#ffd44d" stroke="#a66c1b" stroke-width="1.8" stroke-linejoin="round">
+                            <path d="M12 2.5l2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.06l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.5z"/>
+                        </svg>
+                        <span id="starDisplay" class="font-extrabold text-sm sm:text-base text-[#6e4b1f] tabular-nums">240</span>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 bg-[#fdf1d6] px-2.5 sm:px-3.5 py-1.5 rounded-full" title="Số xu hiện có">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5 shrink-0" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="9.5" fill="#ffd44d" stroke="#a66c1b" stroke-width="1.8"/>
+                            <circle cx="12" cy="12" r="6.5" fill="#f7be38" stroke="#c9841a" stroke-width="1"/>
+                            <text x="12" y="15.5" text-anchor="middle" font-size="9" font-weight="900" fill="#7d4f12">$</text>
+                        </svg>
+                        <span id="coinDisplay" class="font-extrabold text-sm sm:text-base text-[#6e4b1f] tabular-nums">1,500</span>
+                    </div>
+
+                    <button onclick="app.openProfileModal()" class="flex items-center gap-2 rounded-full p-0.5 border-2 border-[#e6dcc8] bg-white hover:border-amber-300 transition shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400" title="Hồ sơ & chọn khối lớp">
+                        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full overflow-hidden bg-[#fdf1d6] shrink-0">
+                            <img src="./images/student_avatar.jpg" alt="Ảnh đại diện học sinh" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.style.display='none'; this.parentElement.innerHTML='<span class=\'w-full h-full flex items-center justify-center font-extrabold text-amber-800\'>BN</span>';"/>
+                        </div>
+                        <div class="hidden md:block pr-2.5 text-left leading-tight">
+                            <div id="headerStudentName" class="font-extrabold text-xs text-[#6e4b1f] whitespace-nowrap">BẢO NAM</div>
+                            <div class="flex items-center gap-1.5 mt-0.5">
+                                <span id="headerLevelText" class="bg-amber-400 text-white font-extrabold text-[10px] px-1.5 py-0.5 rounded-md leading-none whitespace-nowrap">Lv. 3</span>
+                                <div class="w-10 h-1.5 bg-[#f0e7d5] rounded-full overflow-hidden">
+                                    <div id="levelProgressBar" class="h-full bg-amber-400 rounded-full transition-all" style="width: 45%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </button>
+                </div>
             </div>
         </div>
 
-        <!-- Mobile/Tablet Compact Navigation Strip -->
-        <div class="lg:hidden border-t border-sky-100 px-3 py-1.5 flex items-center gap-2 overflow-x-auto">
-            <button data-mob-nav="map" onclick="app.switchTab('map')" class="mob-nav-pill px-3.5 py-1.5 rounded-full font-extrabold text-xs whitespace-nowrap shrink-0">BẢN ĐỒ</button>
-            <button data-mob-nav="practice" onclick="app.switchTab('practice')" class="mob-nav-pill px-3.5 py-1.5 rounded-full font-extrabold text-xs whitespace-nowrap shrink-0">LUYỆN TẬP</button>
-            <button data-mob-nav="exam" onclick="app.switchTab('exam')" class="mob-nav-pill px-3.5 py-1.5 rounded-full font-extrabold text-xs whitespace-nowrap shrink-0">THI ĐẤU</button>
-            <button data-mob-nav="shop" onclick="app.switchTab('shop')" class="mob-nav-pill px-3.5 py-1.5 rounded-full font-extrabold text-xs whitespace-nowrap shrink-0">CỬA HÀNG</button>
-            <button data-mob-nav="rank" onclick="app.switchTab('rank')" class="mob-nav-pill px-3.5 py-1.5 rounded-full font-extrabold text-xs whitespace-nowrap shrink-0">BẢNG XẾP HẠNG</button>
+        <!-- Row 2: Colorful Pastel Category Pills -->
+        <div class="bg-white border-b border-[#efe9dc]">
+            <nav class="max-w-[1100px] mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-start sm:justify-center gap-2 sm:gap-3 overflow-x-auto" aria-label="Điều hướng chính">
+                <button id="navMap" data-nav="map" onclick="app.switchTab('map')" class="nav-tab-base nav-tab-map px-4 sm:px-5 py-2 text-xs sm:text-sm tracking-wide">BẢN ĐỒ</button>
+                <button id="navPractice" data-nav="practice" onclick="app.switchTab('practice')" class="nav-tab-base nav-tab-practice px-4 sm:px-5 py-2 text-xs sm:text-sm tracking-wide">LUYỆN TẬP</button>
+                <button id="navExam" data-nav="exam" onclick="app.switchTab('exam')" class="nav-tab-base nav-tab-exam px-4 sm:px-5 py-2 text-xs sm:text-sm tracking-wide">THI ĐẤU</button>
+                <button id="navShop" data-nav="shop" onclick="app.switchTab('shop')" class="nav-tab-base nav-tab-shop px-4 sm:px-5 py-2 text-xs sm:text-sm tracking-wide">CỬA HÀNG</button>
+                <button id="navRank" data-nav="rank" onclick="app.switchTab('rank')" class="nav-tab-base nav-tab-rank px-4 sm:px-5 py-2 text-xs sm:text-sm tracking-wide">BẢNG XẾP HẠNG</button>
+            </nav>
         </div>
     </header>
 
     <!-- MAIN CONTENT -->
-    <main class="flex-1 w-full max-w-[1400px] mx-auto px-3 sm:px-5 py-3 sm:py-4 flex flex-col">
+    <main class="flex-1 w-full max-w-[1100px] mx-auto px-0 sm:px-5 py-0 sm:py-4 pb-20 lg:pb-6 flex flex-col">
 
-        <!-- VIEW 1: INTERACTIVE ISLAND ADVENTURE MAP -->
-        <section id="mapView" class="space-y-4">
-            <div class="adventure-map-stage rounded-3xl border-4 border-white shadow-xl">
-                <img src="./images/island_map_tiger.jpg" alt="Bản đồ đảo phiêu lưu OlyKids cùng hổ con đáng yêu" referrerpolicy="no-referrer" class="w-full h-full object-cover select-none pointer-events-none"/>
+        <!-- VIEW 1: SINGLE UNIFIED 20-ROUND INTERACTIVE ISLAND MAP -->
+        <section id="mapView">
+            <div class="unified-map-stage sm:rounded-3xl sm:border-4 sm:border-white sm:shadow-xl">
+                <img src="./images/unified_island_map_20.jpg" alt="Bản đồ đảo phiêu lưu 20 vòng OlyKids cùng hổ con đáng yêu" referrerpolicy="no-referrer" class="w-full h-full object-cover select-none pointer-events-none"/>
 
-                <!-- Top-left Map Controls (Grade + Chapter Switcher) -->
-                <div class="absolute top-3 left-3 sm:top-4 sm:left-4 z-20 flex flex-wrap items-center gap-2">
+                <!-- Discreet Top-Left Grade Selector -->
+                <div class="absolute top-3 left-3 sm:top-4 sm:left-4 z-30">
                     <div class="relative">
-                        <button id="mapGradeBtn" onclick="app.toggleGradePopover()" class="bg-white/95 hover:bg-white text-[#1e3a5f] font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-full border-2 border-sky-200 shadow-md flex items-center gap-1.5 whitespace-nowrap transition">
-                            <i data-lucide="graduation-cap" class="w-4 h-4 text-sky-600"></i>
+                        <button id="mapGradeBtn" onclick="app.toggleGradePopover()" class="bg-[#fffcf5]/95 hover:bg-white text-[#6e4b1f] font-extrabold text-xs sm:text-sm px-3 py-1.5 rounded-full border-2 border-[#eadcc2] shadow-sm flex items-center gap-1.5 whitespace-nowrap transition">
                             <span id="mapGradeLabel">Lớp 5</span>
-                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
+                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-[#a07c4e]"></i>
                         </button>
-                        <div id="gradePopover" class="hidden absolute top-full left-0 mt-2 bg-white rounded-2xl p-2.5 shadow-xl border-2 border-sky-100 grid grid-cols-4 gap-1.5 w-60 z-30">
-                            <!-- Populated by JS -->
-                        </div>
-                    </div>
-
-                    <div id="mapChapterTabs" class="hidden md:flex items-center gap-1 bg-white/90 backdrop-blur-sm p-1 rounded-full border-2 border-sky-200 shadow-md">
-                        <!-- Populated by JS -->
+                        <div id="gradePopover" class="hidden absolute top-full left-0 mt-2 bg-[#fffcf5] rounded-2xl p-2.5 shadow-xl border-2 border-[#eadcc2] grid grid-cols-4 gap-1.5 w-60 z-40"></div>
                     </div>
                 </div>
 
-                <!-- Summit Golden Trophy (VÒNG CHUNG KẾT) -->
-                <button onclick="app.openOfficialExamModal('Vòng Chung Kết OlyKids')" class="summit-node flex flex-col items-center focus-visible:outline-2 focus-visible:outline-amber-400 rounded-2xl" style="left: 49.5%; top: 24.5%;" title="Vào Vòng Chung Kết">
-                    <svg class="w-[clamp(96px,11.5vw,165px)] h-auto drop-shadow-md animate-float-gentle" viewBox="0 0 180 138" fill="none">
-                        <!-- Sparkles -->
-                        <path class="animate-sparkle" d="M40 42l3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8z" fill="#fde047" stroke="#92400e" stroke-width="1.3"/>
-                        <path class="animate-sparkle" d="M142 22l2.5 6.5 6.5 2.5-6.5 2.5-2.5 6.5-2.5-6.5-6.5-2.5 6.5-2.5 2.5-6.5z" fill="#fde047" stroke="#92400e" stroke-width="1.3"/>
-                        <!-- Handles -->
-                        <path d="M62 28C44 28 42 54 58 60" stroke="#78350f" stroke-width="7" stroke-linecap="round"/>
-                        <path d="M62 28C44 28 42 54 58 60" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
-                        <path d="M118 28C136 28 138 54 122 60" stroke="#78350f" stroke-width="7" stroke-linecap="round"/>
-                        <path d="M118 28C136 28 138 54 122 60" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
-                        <!-- Cup Body -->
-                        <path d="M60 22H120V48C120 68 106 80 90 80C74 80 60 68 60 48V22Z" fill="url(#trophyGrad)" stroke="#6b3b10" stroke-width="3"/>
-                        <ellipse cx="90" cy="22" rx="30" ry="6" fill="#fef08a" stroke="#6b3b10" stroke-width="2.5"/>
-                        <!-- Star on Cup -->
-                        <path d="M90 38l3.5 7 7.8 1.1-5.6 5.5 1.3 7.7L90 55.6 83 59.3l1.3-7.7-5.6-5.5 7.8-1.1L90 38z" fill="#fef08a" stroke="#854d0e" stroke-width="1.8" stroke-linejoin="round"/>
-                        <!-- Stem & Base -->
-                        <rect x="83" y="79" width="14" height="15" rx="3" fill="#f59e0b" stroke="#6b3b10" stroke-width="2.5"/>
-                        <path d="M68 94H112L116 104H64L68 94Z" fill="#d97706" stroke="#6b3b10" stroke-width="2.5" stroke-linejoin="round"/>
-                        <!-- Curved Banner Ribbon -->
-                        <path d="M22 96C50 116 130 116 158 96L150 118C124 134 56 134 30 118L22 96Z" fill="url(#ribbonGrad)" stroke="#6b3b10" stroke-width="2.6" stroke-linejoin="round"/>
-                        <text x="90" y="121" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-weight="800" font-size="13.5" fill="#5b3410">VÒNG CHUNG KẾT</text>
-                        <defs>
-                            <linearGradient id="trophyGrad" x1="60" y1="22" x2="120" y2="80" gradientUnits="userSpaceOnUse">
-                                <stop stop-color="#fde047"/>
-                                <stop offset="0.5" stop-color="#fbbf24"/>
-                                <stop offset="1" stop-color="#d97706"/>
-                            </linearGradient>
-                            <linearGradient id="ribbonGrad" x1="22" y1="96" x2="158" y2="126" gradientUnits="userSpaceOnUse">
-                                <stop stop-color="#fcd34d"/>
-                                <stop offset="0.5" stop-color="#fef08a"/>
-                                <stop offset="1" stop-color="#f59e0b"/>
-                            </linearGradient>
-                        </defs>
-                    </svg>
-                </button>
-
-                <!-- Dynamic 5 Stepping-Stone Round Nodes -->
-                <div id="mapNodesLayer" class="absolute inset-0"></div>
-
                 <!-- Speech Bubble Above Cute Baby Tiger Cub -->
-                <button id="tigerSpeechBubble" onclick="app.petTigerMascot()" class="tiger-bubble" style="left: 83%; top: 43%;" aria-label="Lời cổ vũ của Hổ Con">
-                    <span id="tigerBubbleText" class="block font-extrabold text-[#1e3a5f] text-[clamp(11px,1.15vw,16px)] leading-snug">Cùng chinh phục Tiếng Anh nào!</span>
+                <button id="tigerSpeechBubble" onclick="app.petTigerMascot()" class="tiger-bubble" style="left: 80.5%; top: 8.8%;" aria-label="Lời cổ vũ của Hổ Con">
+                    <span id="tigerBubbleText" class="block font-extrabold text-[#6b3c34] text-[clamp(10px,1.15vw,15px)] leading-tight">Cố lên<br>bạn ơi!</span>
                 </button>
 
                 <!-- Clickable Hotspot Over the Illustrated Baby Tiger Cub -->
-                <button onclick="app.petTigerMascot()" class="absolute z-15 rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400" style="left: 74.5%; top: 56%; width: 17%; height: 34%;" title="Chạm vào Hổ Con đáng yêu!" aria-label="Tương tác với Hổ Con đáng yêu"></button>
-            </div>
+                <button onclick="app.petTigerMascot()" class="absolute z-15 rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400" style="left: 72%; top: 14%; width: 20%; height: 15%;" title="Chạm vào Hổ Con đáng yêu!" aria-label="Tương tác với Hổ Con đáng yêu"></button>
 
-            <!-- Mobile Chapter Switcher Below Map -->
-            <div id="mapChapterTabsMobile" class="flex md:hidden items-center justify-center gap-1.5 flex-wrap"></div>
+                <!-- Unified 20 Stepping-Stone Nodes & 5 Stage Pills -->
+                <div id="unifiedMapLayer" class="absolute inset-0"></div>
+            </div>
         </section>
 
-        <!-- VIEW 2: PRACTICE ROUNDS (ALL 18 ROUNDS & 12 GRADES) -->
-        <section id="practiceView" class="hidden space-y-5">
+        <!-- VIEW 2: PRACTICE ROUNDS (ALL 20 ROUNDS & 12 GRADES) -->
+        <section id="practiceView" class="hidden space-y-5 px-3 sm:px-0 py-3 sm:py-0">
             <div class="bg-white rounded-3xl p-5 sm:p-6 border border-sky-100 shadow-sm space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h2 class="font-display text-2xl font-extrabold text-[#1e3a5f]">Lộ Trình 18 Vòng Ôn Luyện</h2>
-                        <p class="text-sm text-slate-500 font-semibold">Chọn khối lớp và chặng luyện tập để thu thập sao và xu cùng Hổ Con.</p>
+                        <h2 class="font-display text-2xl font-extrabold text-[#1e3a5f]">Lộ Trình 20 Vòng Ôn Luyện</h2>
+                        <p class="text-sm text-slate-500 font-semibold">5 chặng từ Xuất phát đến Chinh phục đỉnh cao (Quốc gia) theo bộ đề từng khối lớp.</p>
                     </div>
                     <button onclick="app.openVipModal(4)" class="bg-amber-400 hover:bg-amber-500 text-[#4a3008] font-extrabold text-xs sm:text-sm px-4 py-2.5 rounded-full shadow-sm transition flex items-center gap-1.5 whitespace-nowrap">
                         <i data-lucide="key-round" class="w-4 h-4"></i>
@@ -189,7 +131,7 @@
         </section>
 
         <!-- VIEW 3: OFFICIAL EXAM ARENA -->
-        <section id="officialView" class="hidden space-y-5">
+        <section id="officialView" class="hidden space-y-5 px-3 sm:px-0 py-3 sm:py-0">
             <div class="bg-gradient-to-r from-sky-500 to-cyan-500 rounded-3xl p-6 sm:p-8 text-white shadow-md flex flex-col md:flex-row items-center justify-between gap-6">
                 <div class="space-y-2 max-w-2xl">
                     <h2 class="font-display text-2xl sm:text-3xl font-extrabold">Đấu Trường Thi Chính Thức</h2>
@@ -202,7 +144,7 @@
         </section>
 
         <!-- VIEW 4: TIGER CUB SHOP & WARDROBE -->
-        <section id="shopView" class="hidden space-y-5">
+        <section id="shopView" class="hidden space-y-5 px-3 sm:px-0 py-3 sm:py-0">
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
                 <!-- Left Mascot Showcase -->
                 <div class="bg-white rounded-3xl p-6 border border-sky-100 shadow-sm text-center space-y-4">
@@ -231,7 +173,7 @@
         </section>
 
         <!-- VIEW 5: LEADERBOARD & HISTORY -->
-        <section id="rankView" class="hidden space-y-5">
+        <section id="rankView" class="hidden space-y-5 px-3 sm:px-0 py-3 sm:py-0">
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 <div class="bg-white rounded-3xl p-6 border border-sky-100 shadow-sm space-y-4">
                     <h2 class="font-display text-2xl font-extrabold text-[#1e3a5f]">Bảng Xếp Hạng Tuần Này</h2>
@@ -246,7 +188,7 @@
         </section>
 
         <!-- VIEW 6: EXAM WORKSPACE -->
-        <section id="examView" class="hidden flex-1 flex flex-col space-y-4">
+        <section id="examView" class="hidden flex-1 flex flex-col space-y-4 px-3 sm:px-0 py-3 sm:py-0">
             <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-sky-100 flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <div id="examRoundTitle" class="text-xs font-extrabold text-sky-700">Vòng Ôn Luyện 1</div>
@@ -307,7 +249,7 @@
         </section>
 
         <!-- VIEW 7: RESULTS & CERTIFICATE -->
-        <section id="resultsView" class="hidden flex-1 flex flex-col items-center justify-center py-6">
+        <section id="resultsView" class="hidden flex-1 flex flex-col items-center justify-center px-3 sm:px-0 py-6">
             <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-lg border border-sky-100 max-w-2xl w-full text-center space-y-6">
                 <div class="w-24 h-24 rounded-3xl overflow-hidden mx-auto border-4 border-amber-300 shadow-md">
                     <img src="./images/tiger_cub_portrait.jpg" alt="Hổ con chúc mừng" referrerpolicy="no-referrer" class="w-full h-full object-cover"/>
@@ -370,7 +312,7 @@
                 </h3>
                 <button onclick="app.closeVipModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <p class="text-sm text-slate-600 font-semibold">Hoàn thành vòng liền trước để mở khóa tự động, hoặc nhập mã VIP (<strong>OLY2025</strong>) để mở toàn bộ 18 vòng ngay lập tức.</p>
+            <p class="text-sm text-slate-600 font-semibold">Hoàn thành vòng liền trước để mở khóa tự động, hoặc nhập mã VIP (<strong>OLY2025</strong>) để mở toàn bộ 20 vòng ngay lập tức.</p>
             <input type="text" id="vipCodeInput" placeholder="Nhập mã VIP (VD: OLY2025)" class="w-full px-4 py-3 rounded-2xl border-2 border-sky-200 focus:outline-none focus:border-sky-500 font-extrabold uppercase tracking-widest text-center text-[#1e3a5f]">
             <div class="flex gap-3">
                 <button onclick="app.closeVipModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold py-2.5 rounded-2xl transition">Để sau</button>
@@ -475,8 +417,24 @@
         </div>
     </div>
 
+    <!-- MOBILE BOTTOM NAVIGATION BAR -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white/98 backdrop-blur-md border-t border-[#efe9dc] z-40 px-4 py-2 flex items-center justify-around shadow-sm" aria-label="Thanh điều hướng nhanh">
+        <button data-bottom-nav="map" onclick="app.switchTab('map')" class="p-2 rounded-2xl transition flex items-center justify-center" aria-label="Bản đồ">
+            <i data-lucide="home" class="w-6 h-6"></i>
+        </button>
+        <button data-bottom-nav="practice" onclick="app.switchTab('practice')" class="p-2 rounded-2xl transition flex items-center justify-center" aria-label="Luyện tập">
+            <i data-lucide="compass" class="w-6 h-6"></i>
+        </button>
+        <button data-bottom-nav="rank" onclick="app.switchTab('rank')" class="p-2 rounded-2xl transition flex items-center justify-center" aria-label="Bảng xếp hạng">
+            <i data-lucide="bar-chart-2" class="w-6 h-6"></i>
+        </button>
+        <button data-bottom-nav="shop" onclick="app.switchTab('shop')" class="p-2 rounded-2xl transition flex items-center justify-center" aria-label="Cửa hàng">
+            <i data-lucide="store" class="w-6 h-6"></i>
+        </button>
+    </nav>
+
     <!-- TOAST CONTAINER -->
-    <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] flex flex-col items-center gap-2 pointer-events-none"></div>
+    <div id="toastContainer" class="fixed bottom-16 lg:bottom-5 left-1/2 -translate-x-1/2 z-[60] flex flex-col items-center gap-2 pointer-events-none"></div>
 
     <!-- SCRIPTS -->
     <script src="./js/storageManager.js"></script>
