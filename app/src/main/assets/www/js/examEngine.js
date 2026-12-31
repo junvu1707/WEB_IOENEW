@@ -2,15 +2,17 @@ class ExamEngine {
     constructor() {
         this.questions = [];
         this.currentIndex = 0;
-        this.timeLeft = 30 * 60; // 30 minutes in seconds
+        this.timeLeft = 30 * 60;
         this.timerInterval = null;
         this.isOfficial = false;
         this.violationCount = 0;
         this.examInfo = {};
         this.startTime = null;
+        this.currentRound = 1;
+        this.currentGrade = 5;
     }
 
-    startExam(questions, isOfficial = false, examInfo = {}) {
+    startExam(questions, isOfficial = false, examInfo = {}, round = 1, grade = 5) {
         this.questions = questions;
         this.currentIndex = 0;
         this.timeLeft = 30 * 60;
@@ -18,6 +20,8 @@ class ExamEngine {
         this.examInfo = examInfo;
         this.violationCount = 0;
         this.startTime = Date.now();
+        this.currentRound = round;
+        this.currentGrade = grade;
 
         this.startTimer();
         this.setupAntiCheat();
@@ -27,6 +31,10 @@ class ExamEngine {
         if (this.timerInterval) clearInterval(this.timerInterval);
         const timerDisplay = document.getElementById('timerDisplay');
         const timerContainer = document.getElementById('timerContainer');
+        if (timerDisplay) timerDisplay.textContent = '30:00';
+        if (timerContainer) {
+            timerContainer.classList.remove('bg-rose-50', 'border-rose-300', 'text-rose-600');
+        }
 
         this.timerInterval = setInterval(() => {
             this.timeLeft--;
@@ -36,14 +44,13 @@ class ExamEngine {
                 timerDisplay.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
             }
 
-            // Warning red color if under 5 minutes
-            if (this.timeLeft < 300) {
-                if (timerContainer) timerContainer.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-600');
+            if (this.timeLeft < 300 && timerContainer) {
+                timerContainer.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-600');
             }
 
             if (this.timeLeft <= 0) {
                 clearInterval(this.timerInterval);
-                this.submitExam(true); // Auto submit when time runs out
+                this.submitExam(true);
             }
         }, 1000);
     }
@@ -53,10 +60,12 @@ class ExamEngine {
         window.onblur = () => {
             this.violationCount++;
             if (this.violationCount >= 3) {
-                alert('⚠️ Bạn đã rời khỏi màn hình thi quá 3 lần. Hệ thống sẽ tự động nộp bài!');
+                if (typeof app !== 'undefined') {
+                    app.showToast('Bạn đã rời khỏi màn hình thi quá 3 lần. Hệ thống tự động nộp bài!', 'error');
+                }
                 this.submitExam(true);
-            } else {
-                alert(`⚠️ Cảnh báo gian lận (${this.violationCount}/3): Vui lòng không chuyển tab hoặc rời khỏi cửa sổ thi!`);
+            } else if (typeof app !== 'undefined') {
+                app.showToast(`Cảnh báo (${this.violationCount}/3): Không chuyển tab khi đang thi chính thức!`, 'warning');
             }
         };
     }
@@ -89,18 +98,19 @@ class ExamEngine {
         });
 
         const total = this.questions.length;
-        // Scale score to IOE 2000 max points
-        const score = Math.round((correctCount / total) * 2000);
+        const score = total > 0 ? Math.round((correctCount / total) * 2000) : 0;
+        const earnedStars = Math.max(10, Math.round((correctCount / Math.max(1, total)) * 40));
+        const earnedCoins = 100 + Math.round((correctCount / Math.max(1, total)) * 100);
         const timeTakenSecs = Math.floor((Date.now() - this.startTime) / 1000);
         const mins = Math.floor(timeTakenSecs / 60);
         const secs = timeTakenSecs % 60;
         const timeStr = `${mins}:${secs.toString().padStart(2, '0')}`;
 
-        let rankingTitle = "Bé nỗ lực";
-        if (score >= 1900) rankingTitle = "🌟 Thần đồng Tiếng Anh (Giải Nhất)";
-        else if (score >= 1700) rankingTitle = "🏅 Siêu sao Ngữ pháp";
-        else if (score >= 1500) rankingTitle = "🎖️ Cao thủ Từ vựng";
-        else if (score >= 1000) rankingTitle = "🏆 Sĩ tử Chăm chỉ";
+        let rankingTitle = 'Bé Nỗ Lực';
+        if (score >= 1900) rankingTitle = 'Thần Đồng Tiếng Anh (Giải Nhất)';
+        else if (score >= 1700) rankingTitle = 'Siêu Sao Ngữ Pháp';
+        else if (score >= 1500) rankingTitle = 'Cao Thủ Từ Vựng';
+        else if (score >= 1000) rankingTitle = 'Sĩ Tử Chăm Chỉ';
 
         return {
             score,
@@ -108,6 +118,10 @@ class ExamEngine {
             total,
             timeStr,
             rankingTitle,
+            earnedStars,
+            earnedCoins,
+            round: this.currentRound,
+            grade: this.currentGrade,
             isOfficial: this.isOfficial,
             examInfo: this.examInfo
         };
@@ -116,9 +130,14 @@ class ExamEngine {
     submitExam(isAuto = false) {
         this.stopTimer();
         const results = this.calculateResults();
-        storage.addCoins(100); // Reward 100 coins per completed exam
+        storage.addCoins(results.earnedCoins);
+        storage.addStars(results.earnedStars);
+        if (!this.isOfficial) {
+            storage.completeRound(this.currentGrade, this.currentRound);
+        }
         storage.addHistory({
             date: new Date().toLocaleDateString('vi-VN'),
+            roundLabel: this.isOfficial ? (this.examInfo.examTitle || 'Thi chính thức') : `Lớp ${this.currentGrade} · Vòng ${this.currentRound}`,
             ...results
         });
         audioManager.playVictory();
