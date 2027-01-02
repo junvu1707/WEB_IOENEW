@@ -4,9 +4,12 @@ class App {
         this.selectedRound = null;
         this.isOfficialExam = false;
         this.pendingOfficialExamTitle = null;
+        this.pendingOfficialSession = null;
         this.pendingProfileGrade = storage.getGrade();
         this.tigerMsgIndex = 0;
         this.confirmCallback = null;
+        this.matchingSelection = null;
+        this.authState = { user: null, isAdmin: false, isLocked: false, lockReason: '' };
 
         this.tigerMessages = [
             'Cố lên bạn ơi!',
@@ -70,7 +73,191 @@ class App {
         this.renderLeaderboardAndHistory();
         this.switchTab(this.activeTab);
         this.setupOutsideClickHandlers();
+        this.bindFirebase();
         if (window.lucide) lucide.createIcons();
+    }
+
+    bindFirebase() {
+        const attach = (svc) => {
+            svc.onStateChange((state) => this.applyAuthState(state));
+        };
+        if (window.firebaseService) {
+            attach(window.firebaseService);
+        } else {
+            window.addEventListener('olykids:firebase-ready', (e) => attach(e.detail), { once: true });
+        }
+    }
+
+    applyAuthState(state) {
+        this.authState = state;
+        const isSignedIn = Boolean(state.user || state.parentSession);
+        const isAdmin = Boolean(state.isAdmin);
+        const isLocked = Boolean(state.isLocked);
+
+        const toggle = (id, show) => {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle('hidden', !show);
+        };
+
+        toggle('headerAuthBtn', !isSignedIn);
+        toggle('headerAdminBadge', isAdmin);
+        toggle('navAdmin', isAdmin);
+        toggle('officialPreviewExamBtn', isAdmin);
+        toggle('accountLockedBanner', isLocked);
+        toggle('profileGoogleSignInBtn', !isSignedIn);
+        toggle('profileSignedInBtns', isSignedIn);
+        toggle('profileOpenAdminBtn', isAdmin);
+
+        const reasonEl = document.getElementById('accountLockedReason');
+        if (reasonEl && isLocked) {
+            reasonEl.textContent = state.lockReason
+                ? `Lý do: ${state.lockReason}. Vui lòng liên hệ Quản trị viên để được mở khóa.`
+                : 'Vui lòng liên hệ Quản trị viên để được mở khóa lại.';
+        }
+
+        const emailEl = document.getElementById('profileAuthEmail');
+        if (emailEl) {
+            if (state.user) {
+                emailEl.textContent = `${state.user.email} (${isAdmin ? 'Quản trị viên' : 'Học sinh'})`;
+            } else if (state.parentSession) {
+                emailEl.textContent = `${state.parentSession.email} (VIP · ${state.parentSession.activationCode})`;
+            } else {
+                emailEl.textContent = 'Chưa đăng nhập tài khoản';
+            }
+        }
+
+        if (!isAdmin && this.activeTab === 'admin') {
+            this.switchTab('map');
+        }
+        if (this.activeTab === 'exam') {
+            this.renderScheduledSessions();
+        }
+        if (window.lucide) lucide.createIcons();
+    }
+
+    openAuthModal(mode = 'login') {
+        this.switchAuthModalView(mode);
+        const modal = document.getElementById('authModal');
+        modal?.classList.remove('hidden');
+        modal?.classList.add('flex');
+        if (window.lucide) lucide.createIcons();
+    }
+
+    closeAuthModal() {
+        const modal = document.getElementById('authModal');
+        modal?.classList.add('hidden');
+        modal?.classList.remove('flex');
+    }
+
+    switchAuthModalView(mode = 'login') {
+        const isVip = mode === 'vip';
+        document.getElementById('authLoginPanel')?.classList.toggle('hidden', isVip);
+        document.getElementById('authVipPanel')?.classList.toggle('hidden', !isVip);
+        document.getElementById('authVipSuccessBox')?.classList.add('hidden');
+
+        const titleEl = document.getElementById('authModalTitle');
+        const iconEl = document.getElementById('authModalIcon');
+        if (titleEl) titleEl.textContent = isVip ? 'Đăng Ký Gói VIP' : 'Đăng Nhập OlyKids';
+        if (iconEl) iconEl.setAttribute('data-lucide', isVip ? 'crown' : 'key-round');
+        if (window.lucide) lucide.createIcons();
+    }
+
+    toggleLoginPassword() {
+        const input = document.getElementById('loginParentPassword');
+        if (!input) return;
+        input.type = input.type === 'password' ? 'text' : 'password';
+    }
+
+    async submitActivationLogin(event) {
+        if (event) event.preventDefault();
+        const activationCode = (document.getElementById('loginActivationCode')?.value || '').trim().toUpperCase();
+        const email = (document.getElementById('loginParentEmail')?.value || '').trim();
+        const password = document.getElementById('loginParentPassword')?.value || '';
+        const btn = document.getElementById('loginSubmitBtn');
+
+        if (!activationCode || !email || !password) {
+            this.showToast('Vui lòng nhập đầy đủ mã kích hoạt, email phụ huynh và mật khẩu.', 'warning');
+            return;
+        }
+
+        try {
+            if (btn) btn.disabled = true;
+            await window.firebaseService.loginWithActivationCode({ activationCode, email, password });
+            storage.unlockAllVip();
+            document.getElementById('loginParentPassword').value = '';
+            this.closeAuthModal();
+            this.refreshAllViews();
+            this.showToast('Đăng nhập và kích hoạt VIP thành công! Đã mở toàn bộ 20 vòng.', 'success');
+        } catch (err) {
+            this.showToast(err.message || 'Đăng nhập chưa thành công.', 'error');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    async submitVipRegistration(event) {
+        if (event) event.preventDefault();
+        const phone = (document.getElementById('vipRegPhone')?.value || '').trim();
+        const email = (document.getElementById('vipRegEmail')?.value || '').trim();
+        const pkgInput = document.querySelector('input[name="vipPackage"]:checked');
+        const packageId = pkgInput ? pkgInput.value : 'vip_3y_1grade';
+        const btn = document.getElementById('vipRegSubmitBtn');
+
+        try {
+            if (btn) btn.disabled = true;
+            const res = await window.firebaseService.submitVipRegistration({ phone, email, packageId });
+            const box = document.getElementById('authVipSuccessBox');
+            const text = document.getElementById('authVipSuccessText');
+            if (text) {
+                text.textContent = `Gói "${res.packageLabel}" cho email ${res.email} (SĐT: ${res.phone}) đã được gửi. Liên hệ junvu.dev@gmail.com hoặc Zalo 0972.17.07.86 để nhận mã kích hoạt nhanh nhất!`;
+            }
+            box?.classList.remove('hidden');
+            this.showToast('Đăng ký VIP thành công! Liên hệ Zalo 0972.17.07.86 để nhận mã nhanh.', 'success');
+        } catch (err) {
+            this.showToast(err.message || 'Không thể gửi đăng ký VIP lúc này.', 'error');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    isAccountLocked() {
+        if (this.authState?.isLocked) {
+            this.showToast('Tài khoản của bạn đang bị khóa bởi Quản trị viên!', 'error');
+            return true;
+        }
+        return false;
+    }
+
+    async signInWithGoogle() {
+        try {
+            if (!window.firebaseService) {
+                this.showToast('Hệ thống đang khởi tạo, vui lòng thử lại sau giây lát.', 'info');
+                return;
+            }
+            await window.firebaseService.signInWithGoogle();
+            this.closeAuthModal();
+            setTimeout(() => {
+                if (window.firebaseService?.isAdmin) {
+                    this.showToast('Đăng nhập Quản trị viên thành công! Bạn có thể mở mục QUẢN TRỊ.', 'success');
+                } else if (window.firebaseService?.user) {
+                    this.showToast('Đăng nhập tài khoản học sinh thành công!', 'success');
+                }
+            }, 350);
+        } catch (err) {
+            if (err?.code !== 'auth/popup-closed-by-user') {
+                this.showToast('Đăng nhập chưa thành công. Vui lòng thử lại.', 'error');
+            }
+        }
+    }
+
+    async signOut() {
+        try {
+            await window.firebaseService?.signOutUser();
+            this.closeProfileModal();
+            this.showToast('Đã đăng xuất tài khoản.', 'info');
+        } catch {
+            this.showToast('Không thể đăng xuất lúc này.', 'error');
+        }
     }
 
     setupOutsideClickHandlers() {
@@ -83,6 +270,7 @@ class App {
                 }
             }
         });
+        window.addEventListener('resize', () => this.drawMatchingLines());
     }
 
     updateHeaderStats() {
@@ -112,16 +300,21 @@ class App {
     }
 
     switchTab(tab) {
+        if (tab === 'admin' && !window.firebaseService?.isAdmin) {
+            this.showToast('Vui lòng đăng nhập tài khoản Quản trị viên để mở mục này.', 'warning');
+            return;
+        }
         this.activeTab = tab;
         const views = {
             map: 'mapView',
             practice: 'practiceView',
             exam: 'officialView',
             shop: 'shopView',
-            rank: 'rankView'
+            rank: 'rankView',
+            admin: 'adminView'
         };
 
-        ['mapView', 'practiceView', 'officialView', 'shopView', 'rankView', 'examView', 'resultsView'].forEach(id => {
+        ['mapView', 'practiceView', 'officialView', 'shopView', 'rankView', 'adminView', 'examView', 'resultsView'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.classList.add('hidden');
         });
@@ -151,8 +344,10 @@ class App {
 
         if (tab === 'map') this.renderFullMap();
         if (tab === 'practice') this.renderPracticeStages();
+        if (tab === 'exam') this.renderOfficialExams();
         if (tab === 'shop') this.renderShop();
         if (tab === 'rank') this.renderLeaderboardAndHistory();
+        if (tab === 'admin' && typeof adminPanel !== 'undefined') adminPanel.openPanel();
         if (window.lucide) lucide.createIcons();
     }
 
@@ -203,7 +398,7 @@ class App {
 
     getTrophySvg() {
         return `
-            <svg class="w-[clamp(74px,11vw,140px)] h-auto drop-shadow-md animate-float-gentle -mb-1" viewBox="0 0 180 128" fill="none">
+            <svg class="w-[clamp(74px,11vw,140px)] h-auto drop-shadow-md animate-float-gentle -mb-1" viewBox="0 0 180 134" fill="none">
                 <path class="animate-sparkle" d="M38 40l3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8z" fill="#fde047" stroke="#92400e" stroke-width="1.3"/>
                 <path class="animate-sparkle" d="M142 20l2.5 6.5 6.5 2.5-6.5 2.5-2.5 6.5-2.5-6.5-6.5-2.5 6.5-2.5 2.5-6.5z" fill="#fde047" stroke="#92400e" stroke-width="1.3"/>
                 <path d="M62 24C44 24 42 50 58 56" stroke="#78350f" stroke-width="7" stroke-linecap="round"/>
@@ -216,7 +411,7 @@ class App {
                 <rect x="83" y="75" width="14" height="14" rx="3" fill="#f59e0b" stroke="#6b3b10" stroke-width="2.5"/>
                 <path d="M68 89H112L116 99H64L68 89Z" fill="#d97706" stroke="#6b3b10" stroke-width="2.5" stroke-linejoin="round"/>
                 <path d="M22 93C50 112 130 112 158 93L150 114C124 128 56 128 30 114L22 93Z" fill="url(#ribbonGrad20)" stroke="#6b3b10" stroke-width="2.6" stroke-linejoin="round"/>
-                <text x="90" y="116" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-weight="800" font-size="14" fill="#5b3410">VÒNG 20 · QUỐC GIA</text>
+                <text x="90" y="115" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-weight="800" font-size="12" fill="#5b3410">VÒNG 20 · QUỐC GIA</text>
                 <defs>
                     <linearGradient id="trophyGrad20" x1="60" y1="18" x2="120" y2="76" gradientUnits="userSpaceOnUse">
                         <stop stop-color="#fde047"/>
@@ -432,7 +627,7 @@ class App {
                             <i data-lucide="${r === 20 ? 'trophy' : isDone ? 'check-circle-2' : isUnlocked ? 'flag' : 'lock'}" class="w-4 h-4 ${statusColor}"></i>
                         </div>
                         <div class="text-center py-1">
-                            <div class="font-display text-xl font-extrabold text-[#1e3a5f]">Vòng ${r}</div>
+                            <div class="font-display text-3xl font-extrabold text-[#1e3a5f]">Vòng ${r}</div>
                             <p class="text-xs text-slate-600 font-semibold mt-0.5">Lớp ${grade} · ${stage.name}</p>
                         </div>
                         <button onclick="app.handleRoundClick(${r}, ${isUnlocked})" class="w-full py-2.5 rounded-2xl font-extrabold text-xs transition ${
@@ -475,7 +670,6 @@ class App {
                     <div class="w-12 h-12 rounded-2xl border ${ex.accent} flex items-center justify-center shrink-0">
                         <i data-lucide="${ex.icon}" class="w-6 h-6"></i>
                     </div>
-                    <span class="text-xs font-mono font-extrabold text-sky-700">${ex.fileCode}</span>
                 </div>
                 <div>
                     <h4 class="font-display text-xl font-extrabold text-[#1e3a5f]">${ex.title}</h4>
@@ -489,7 +683,54 @@ class App {
             grid.appendChild(card);
         });
 
+        this.renderScheduledSessions();
         if (window.lucide) lucide.createIcons();
+    }
+
+    async renderScheduledSessions() {
+        const box = document.getElementById('scheduledSessionsBox');
+        const grid = document.getElementById('scheduledSessionsGrid');
+        if (!box || !grid || !window.firebaseService?.ready) return;
+
+        try {
+            const sessions = await window.firebaseService.listExamSessions(false);
+            if (!sessions || !sessions.length) {
+                box.classList.add('hidden');
+                return;
+            }
+            box.classList.remove('hidden');
+            const isAdmin = Boolean(window.firebaseService?.isAdmin);
+            grid.innerHTML = '';
+
+            sessions.forEach(s => {
+                const st = typeof adminPanel !== 'undefined'
+                    ? adminPanel.getSessionStatus(s)
+                    : { label: 'Đang mở', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+                const card = document.createElement('div');
+                card.className = 'bg-[#fffcf5] rounded-2xl p-4 border border-[#eadcc2] flex flex-col justify-between gap-3';
+                card.innerHTML = `
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                            <span class="font-mono font-extrabold text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-[#6e4b1f]">${adminPanel.escapeHtml(s.code)}</span>
+                            <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${st.cls}">${st.label}</span>
+                        </div>
+                        <div class="font-extrabold text-[#1e3a5f] text-sm">${adminPanel.escapeHtml(s.title)}</div>
+                        <div class="text-xs font-semibold text-slate-600">Lớp ${s.grade} · Vòng ${s.round} · ${s.questionCount} câu · ${s.durationMinutes} phút</div>
+                        <div class="text-[11px] font-semibold text-slate-500">${adminPanel.formatDateTime(s.startTime)} → ${adminPanel.formatDateTime(s.endTime)}</div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button data-join class="bg-amber-400 hover:bg-amber-500 text-[#4a3008] font-extrabold text-xs px-4 py-2 rounded-xl transition">Nhập Ca Thi</button>
+                        ${isAdmin ? '<button data-preview class="bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold text-xs px-3.5 py-2 rounded-xl transition">Xem trước đề</button>' : ''}
+                    </div>
+                `;
+                card.querySelector('[data-join]').onclick = () => this.openOfficialExamModal(s.title, s.round, s);
+                const prevBtn = card.querySelector('[data-preview]');
+                if (prevBtn) prevBtn.onclick = () => adminPanel.previewSessionByCode(s.code, s.grade, s.round);
+                grid.appendChild(card);
+            });
+        } catch (err) {
+            console.error(err);
+        }
     }
 
     renderShop() {
@@ -612,6 +853,7 @@ class App {
     }
 
     handleRoundClick(round, isUnlocked) {
+        if (this.isAccountLocked()) return;
         if (isUnlocked) {
             this.openConfigModal(round, false);
         } else {
@@ -621,11 +863,7 @@ class App {
 
     openVipModal(round) {
         this.selectedRound = round;
-        const modal = document.getElementById('vipModal');
-        if (modal) {
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
+        this.openAuthModal('login');
     }
 
     closeVipModal() {
@@ -658,8 +896,7 @@ class App {
 
         const grade = storage.getGrade();
         const stage = questionManager.getStageForRound(round);
-        const fileCode = questionManager.getExamFileCode(grade, round);
-        if (title) title.textContent = `Lớp ${grade} · Vòng ${round} (${stage.name} · ${fileCode})`;
+        if (title) title.textContent = `Lớp ${grade} - Vòng ${round} (${stage.name})`;
         optionsContainer.innerHTML = '';
 
         const counts = grade === 1 ? [30, 100] : [10, 30, 50, 100];
@@ -686,21 +923,31 @@ class App {
         }
     }
 
-    openOfficialExamModal(examTitle, round = 20) {
+    openOfficialExamModal(examTitle, round = 20, prefillSession = null) {
+        if (this.isAccountLocked()) return;
         this.pendingOfficialExamTitle = examTitle;
-        this.selectedRound = round;
+        this.pendingOfficialSession = prefillSession;
+        this.selectedRound = prefillSession?.round || round;
         const heading = document.getElementById('officialModalHeading');
         const nameInput = document.getElementById('examStudentName');
         const classInput = document.getElementById('examStudentClass');
+        const codeInput = document.getElementById('examSessionCode');
         if (heading) heading.querySelector('span').textContent = examTitle;
         if (nameInput && !nameInput.value) nameInput.value = storage.getStudentName();
-        if (classInput && !classInput.value) classInput.value = `${storage.getGrade()}A`;
+        if (classInput && !classInput.value) classInput.value = `${prefillSession?.grade || storage.getGrade()}A`;
+        if (codeInput && prefillSession?.code) codeInput.value = prefillSession.code;
+
+        const previewBtn = document.getElementById('officialPreviewExamBtn');
+        if (previewBtn) {
+            previewBtn.classList.toggle('hidden', !window.firebaseService?.isAdmin);
+        }
 
         const modal = document.getElementById('officialExamModal');
         if (modal) {
             modal.classList.remove('hidden');
             modal.classList.add('flex');
         }
+        if (window.lucide) lucide.createIcons();
     }
 
     closeOfficialExamModal() {
@@ -711,48 +958,75 @@ class App {
         }
     }
 
-    startOfficialExam() {
+    async startOfficialExam() {
+        if (this.isAccountLocked()) return;
         const name = (document.getElementById('examStudentName')?.value || '').trim();
         const studentClass = (document.getElementById('examStudentClass')?.value || '').trim();
         const school = (document.getElementById('examStudentSchool')?.value || '').trim();
-        const sessionCode = (document.getElementById('examSessionCode')?.value || '').trim();
+        const sessionCode = (document.getElementById('examSessionCode')?.value || '').trim().toUpperCase();
 
         if (!name || !studentClass || !school || !sessionCode) {
             this.showToast('Vui lòng điền đầy đủ họ tên, lớp, trường và mã ca thi!', 'warning');
             return;
         }
 
+        let session = null;
+        try {
+            session = await window.firebaseService?.getExamSessionByCode(sessionCode);
+        } catch (err) {
+            console.error(err);
+        }
+
+        if (session) {
+            const st = adminPanel.getSessionStatus(session);
+            if (!session.isActive) {
+                this.showToast(`Ca thi ${session.code} hiện đang tạm dừng.`, 'warning');
+                return;
+            }
+            if (st.key === 'upcoming' && !window.firebaseService?.isAdmin) {
+                this.showToast(`Ca thi ${session.code} chưa mở. Giờ mở: ${adminPanel.formatDateTime(session.startTime)}`, 'warning');
+                return;
+            }
+            if (st.key === 'ended' && !window.firebaseService?.isAdmin) {
+                this.showToast(`Ca thi ${session.code} đã kết thúc lúc ${adminPanel.formatDateTime(session.endTime)}.`, 'error');
+                return;
+            }
+        }
+
+        const targetGrade = session?.grade || storage.getGrade();
+        const targetRound = session?.round || this.selectedRound || 20;
+        const targetCount = session?.questionCount || 30;
+        const targetDuration = session?.durationMinutes || 30;
+        const targetTitle = session?.title || this.pendingOfficialExamTitle || 'Chinh Phục Đỉnh Cao (Quốc Gia)';
+
         this.closeOfficialExamModal();
-        this.startExamSession(this.selectedRound || 20, 30, true, {
+        this.startExamSession(targetRound, targetCount, true, {
             name,
             studentClass,
             school,
             sessionCode,
-            examTitle: this.pendingOfficialExamTitle || 'Chinh Phục Đỉnh Cao (Quốc Gia)'
-        });
+            examTitle: targetTitle
+        }, targetDuration, targetGrade);
     }
 
-    async startExamSession(round, count, isOfficial, examInfo = {}) {
-        const grade = storage.getGrade();
-        const stage = questionManager.getStageForRound(round);
-        const fileCode = questionManager.getExamFileCode(grade, round);
+    async startExamSession(round, count, isOfficial, examInfo = {}, durationMinutes = 30, overrideGrade = null) {
+        const grade = overrideGrade || storage.getGrade();
         const questions = await questionManager.loadQuestions(grade, round, count);
-        examEngine.startExam(questions, isOfficial, examInfo, round, grade);
+        examEngine.startExam(questions, isOfficial, examInfo, round, grade, durationMinutes);
+        this.matchingSelection = null;
 
-        ['mapView', 'practiceView', 'officialView', 'shopView', 'rankView', 'resultsView'].forEach(id => {
+        ['mapView', 'practiceView', 'officialView', 'shopView', 'rankView', 'adminView', 'resultsView'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.classList.add('hidden');
         });
         document.getElementById('examView')?.classList.remove('hidden');
 
-        const roundTitle = document.getElementById('examRoundTitle');
         const gradeTitle = document.getElementById('examGradeTitle');
-        if (roundTitle) {
-            roundTitle.textContent = isOfficial
-                ? `${examInfo.examTitle} · Đề ${fileCode}`
-                : `Vòng ${round} · ${stage.name} (${fileCode})`;
+        if (gradeTitle) {
+            gradeTitle.textContent = isOfficial && examInfo.examTitle
+                ? `Lớp ${grade} - Vòng ${round} · ${examInfo.examTitle}`
+                : `Lớp ${grade} - Vòng ${round}`;
         }
-        if (gradeTitle) gradeTitle.textContent = `Khối Lớp ${grade} · Tiếng Anh OlyKids`;
 
         this.renderCurrentQuestion();
         this.renderPalette();
@@ -763,17 +1037,22 @@ class App {
         const q = examEngine.questions[examEngine.currentIndex];
         if (!area || !q) return;
 
-        const answeredCount = examEngine.questions.filter(x => x.userAnswer !== null && x.userAnswer !== '').length;
+        const answeredCount = examEngine.questions.filter(x => examEngine.isQuestionAnswered(x)).length;
         document.getElementById('answeredCountBadge').textContent = `${answeredCount}/${examEngine.questions.length}`;
         document.getElementById('currentScoreDisplay').textContent = `${answeredCount * 50}`;
 
         const typeLabels = {
             mc: 'Trắc nghiệm',
             listening: 'Nghe hiểu',
-            unscramble: 'Sắp xếp câu / từ',
+            unscramble: 'Sắp xếp câu (SX)',
+            sx: 'Sắp xếp câu (SX)',
+            SX: 'Sắp xếp câu (SX)',
             fill: 'Điền khuyết',
-            matching: 'Ghép cặp từ vựng'
+            matching: 'Nối cặp từ (NOI)',
+            NOI: 'Nối cặp từ (NOI)'
         };
+        const isMatching = q.type === 'matching' || String(q.type || '').toUpperCase() === 'NOI';
+        const isArrange = examEngine.isArrangeType(q.type);
 
         let html = `
             <div class="space-y-4">
@@ -813,25 +1092,17 @@ class App {
                 `;
             });
             html += `</div>`;
-        } else if (q.type === 'unscramble' || q.type === 'fill') {
+        } else if (isArrange) {
+            html += this.buildArrangeBoardHtml(q);
+        } else if (q.type === 'fill') {
             const safeVal = String(q.userAnswer || '').replace(/"/g, '&quot;');
             html += `
                 <div class="pt-2">
                     <input type="text" id="textAnswerInput" value="${safeVal}" oninput="app.selectTextAnswer(this.value)" placeholder="Nhập câu trả lời của bé tại đây..." class="w-full px-4 py-3.5 rounded-2xl border-2 border-sky-200 focus:outline-none focus:border-sky-500 font-bold text-[#1e3a5f]">
                 </div>
             `;
-        } else if (q.type === 'matching') {
-            html += `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">`;
-            q.pairs.forEach(p => {
-                html += `
-                    <div class="p-4 bg-sky-50/70 rounded-2xl border border-sky-200 flex justify-between items-center font-bold">
-                        <span class="text-sky-900">${p.en}</span>
-                        <span class="text-amber-500">→</span>
-                        <span class="text-slate-700">${p.vi}</span>
-                    </div>
-                `;
-            });
-            html += `</div>`;
+        } else if (isMatching) {
+            html += this.buildMatchingBoardHtml(q);
         }
 
         html += `</div>`;
@@ -844,7 +1115,283 @@ class App {
                 : 'flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 px-4 py-2.5 rounded-2xl font-extrabold text-sm border border-amber-200 transition';
         }
 
+        if (isMatching) {
+            requestAnimationFrame(() => this.drawMatchingLines());
+        }
         if (window.lucide) lucide.createIcons();
+    }
+
+    getMatchPairStyle(slotIdx) {
+        const palettes = [
+            { card: 'bg-emerald-50 border-emerald-400 text-emerald-900', badge: 'bg-emerald-500 text-white', stroke: '#10b981' },
+            { card: 'bg-sky-50 border-sky-400 text-sky-900', badge: 'bg-sky-500 text-white', stroke: '#0ea5e9' },
+            { card: 'bg-purple-50 border-purple-400 text-purple-900', badge: 'bg-purple-500 text-white', stroke: '#a855f7' },
+            { card: 'bg-amber-50 border-amber-400 text-amber-950', badge: 'bg-amber-500 text-white', stroke: '#f59e0b' },
+            { card: 'bg-rose-50 border-rose-400 text-rose-900', badge: 'bg-rose-500 text-white', stroke: '#f43f5e' },
+            { card: 'bg-teal-50 border-teal-400 text-teal-900', badge: 'bg-teal-500 text-white', stroke: '#14b8a6' }
+        ];
+        return palettes[slotIdx % palettes.length];
+    }
+
+    buildMatchingBoardHtml(q) {
+        const pairs = Array.isArray(q.pairs) ? q.pairs : [];
+        if (!Array.isArray(q.rightItems) || q.rightItems.length !== pairs.length) {
+            q.rightItems = questionManager.shuffleRightItems(pairs, q.id || 1);
+        }
+        const userMap = (q.userAnswer && typeof q.userAnswer === 'object') ? q.userAnswer : {};
+        const matchedCount = Object.keys(userMap).length;
+        const escape = (s) => (typeof adminPanel !== 'undefined' ? adminPanel.escapeHtml(s) : String(s ?? ''));
+
+        const leftCards = pairs.map((p, lIdx) => {
+            const isMatched = userMap[lIdx] !== undefined;
+            const isSelected = this.matchingSelection?.side === 'left' && this.matchingSelection?.idx === lIdx;
+            const style = isMatched ? this.getMatchPairStyle(lIdx) : null;
+            const cardCls = isSelected
+                ? 'bg-amber-100 border-amber-500 text-[#4a3008] ring-2 ring-amber-300 shadow-sm'
+                : isMatched
+                    ? style.card
+                    : 'bg-white hover:bg-sky-50/70 border-sky-200 text-[#1e3a5f]';
+            const dotCls = isSelected ? 'bg-amber-500 border-white' : isMatched ? `${style.badge} border-white` : 'bg-sky-200 border-white';
+            return `
+                <button type="button" data-match-left="${lIdx}" onclick="app.selectMatchingCard('left', ${lIdx})" class="relative z-10 w-full min-h-[54px] px-3 sm:px-4 py-3 pr-5 rounded-2xl border-2 text-left font-extrabold text-xs sm:text-sm transition flex items-center justify-between gap-2 ${cardCls}">
+                    <span class="break-words leading-snug">${escape(p.en)}</span>
+                    ${isMatched ? `<span class="w-5 h-5 rounded-full text-[10px] font-extrabold flex items-center justify-center shrink-0 ${style.badge}">${lIdx + 1}</span>` : ''}
+                    <span data-dot-left="${lIdx}" class="w-3.5 h-3.5 rounded-full border-2 absolute -right-2 top-1/2 -translate-y-1/2 ${dotCls}"></span>
+                </button>
+            `;
+        }).join('');
+
+        const rightCards = q.rightItems.map((text, rIdx) => {
+            const matchedLeftKey = Object.keys(userMap).find(k => userMap[k] === text);
+            const isMatched = matchedLeftKey !== undefined;
+            const leftIdxNum = isMatched ? Number(matchedLeftKey) : -1;
+            const isSelected = this.matchingSelection?.side === 'right' && this.matchingSelection?.idx === rIdx;
+            const style = isMatched ? this.getMatchPairStyle(leftIdxNum) : null;
+            const cardCls = isSelected
+                ? 'bg-amber-100 border-amber-500 text-[#4a3008] ring-2 ring-amber-300 shadow-sm'
+                : isMatched
+                    ? style.card
+                    : 'bg-white hover:bg-sky-50/70 border-sky-200 text-[#1e3a5f]';
+            const dotCls = isSelected ? 'bg-amber-500 border-white' : isMatched ? `${style.badge} border-white` : 'bg-sky-200 border-white';
+            return `
+                <button type="button" data-match-right="${rIdx}" onclick="app.selectMatchingCard('right', ${rIdx})" class="relative z-10 w-full min-h-[54px] px-3 sm:px-4 py-3 pl-5 rounded-2xl border-2 text-left font-extrabold text-xs sm:text-sm transition flex items-center justify-between gap-2 ${cardCls}">
+                    <span data-dot-right="${rIdx}" class="w-3.5 h-3.5 rounded-full border-2 absolute -left-2 top-1/2 -translate-y-1/2 ${dotCls}"></span>
+                    <span class="break-words leading-snug">${escape(text)}</span>
+                    ${isMatched ? `<span class="w-5 h-5 rounded-full text-[10px] font-extrabold flex items-center justify-center shrink-0 ${style.badge}">${leftIdxNum + 1}</span>` : ''}
+                </button>
+            `;
+        }).join('');
+
+        return `
+            <div class="space-y-3 pt-1">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs bg-[#fffcf5] border border-[#eadcc2] px-3.5 py-2 rounded-2xl">
+                    <span class="font-bold text-[#6e4b1f]">Chạm 1 thẻ cột trái rồi chạm thẻ tương ứng cột phải để nối (${matchedCount}/${pairs.length} cặp)</span>
+                    ${matchedCount > 0 ? '<button type="button" onclick="app.clearMatchingCurrent()" class="text-rose-600 hover:underline font-extrabold">Nối lại</button>' : ''}
+                </div>
+                <div id="matchingBoard" class="relative grid grid-cols-2 gap-7 sm:gap-14 items-start py-1">
+                    <svg id="matchingLinesSvg" class="absolute inset-0 w-full h-full pointer-events-none z-0"></svg>
+                    <div class="space-y-3">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-700 px-1">Cột A</div>
+                        ${leftCards}
+                    </div>
+                    <div class="space-y-3">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 px-1">Cột B</div>
+                        ${rightCards}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    selectMatchingCard(side, idx) {
+        const q = examEngine.questions[examEngine.currentIndex];
+        if (!q || !Array.isArray(q.pairs)) return;
+        const userMap = (q.userAnswer && typeof q.userAnswer === 'object') ? { ...q.userAnswer } : {};
+
+        if (!this.matchingSelection) {
+            if (side === 'left' && userMap[idx] !== undefined) {
+                delete userMap[idx];
+                examEngine.recordAnswer(examEngine.currentIndex, Object.keys(userMap).length ? userMap : null);
+                this.renderCurrentQuestion();
+                this.renderPalette();
+                return;
+            }
+            if (side === 'right') {
+                const rightText = q.rightItems[idx];
+                const existingKey = Object.keys(userMap).find(k => userMap[k] === rightText);
+                if (existingKey !== undefined) {
+                    delete userMap[existingKey];
+                    examEngine.recordAnswer(examEngine.currentIndex, Object.keys(userMap).length ? userMap : null);
+                    this.renderCurrentQuestion();
+                    this.renderPalette();
+                    return;
+                }
+            }
+            this.matchingSelection = { side, idx };
+            this.renderCurrentQuestion();
+            return;
+        }
+
+        if (this.matchingSelection.side === side) {
+            this.matchingSelection = this.matchingSelection.idx === idx ? null : { side, idx };
+            this.renderCurrentQuestion();
+            return;
+        }
+
+        const leftIdx = side === 'left' ? idx : this.matchingSelection.idx;
+        const rightIdx = side === 'right' ? idx : this.matchingSelection.idx;
+        const rightText = q.rightItems[rightIdx];
+
+        Object.keys(userMap).forEach(k => {
+            if (userMap[k] === rightText) delete userMap[k];
+        });
+        userMap[leftIdx] = rightText;
+        this.matchingSelection = null;
+
+        examEngine.recordAnswer(examEngine.currentIndex, userMap);
+        audioManager.playCorrect();
+        this.renderCurrentQuestion();
+        this.renderPalette();
+    }
+
+    clearMatchingCurrent() {
+        this.matchingSelection = null;
+        examEngine.recordAnswer(examEngine.currentIndex, null);
+        this.renderCurrentQuestion();
+        this.renderPalette();
+    }
+
+    drawMatchingLines() {
+        const board = document.getElementById('matchingBoard');
+        const svg = document.getElementById('matchingLinesSvg');
+        const q = examEngine.questions[examEngine.currentIndex];
+        if (!board || !svg || !q || !q.userAnswer || typeof q.userAnswer !== 'object') {
+            if (svg) svg.innerHTML = '';
+            return;
+        }
+
+        const boardRect = board.getBoundingClientRect();
+        if (!boardRect.width || !boardRect.height) return;
+
+        svg.setAttribute('viewBox', `0 0 ${boardRect.width} ${boardRect.height}`);
+        const paths = [];
+
+        Object.entries(q.userAnswer).forEach(([leftKey, rightText]) => {
+            const lIdx = Number(leftKey);
+            const rIdx = (q.rightItems || []).indexOf(rightText);
+            if (rIdx < 0) return;
+
+            const leftDot = board.querySelector(`[data-dot-left="${lIdx}"]`);
+            const rightDot = board.querySelector(`[data-dot-right="${rIdx}"]`);
+            if (!leftDot || !rightDot) return;
+
+            const lRect = leftDot.getBoundingClientRect();
+            const rRect = rightDot.getBoundingClientRect();
+            const x1 = lRect.left + lRect.width / 2 - boardRect.left;
+            const y1 = lRect.top + lRect.height / 2 - boardRect.top;
+            const x2 = rRect.left + rRect.width / 2 - boardRect.left;
+            const y2 = rRect.top + rRect.height / 2 - boardRect.top;
+            const cx = (x1 + x2) / 2;
+            const stroke = this.getMatchPairStyle(lIdx).stroke;
+
+            paths.push(`<path d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="${stroke}" stroke-width="3" stroke-linecap="round" opacity="0.88"/>`);
+        });
+
+        svg.innerHTML = paths.join('');
+    }
+
+    buildArrangeBoardHtml(q) {
+        if (!Array.isArray(q.arrangeTokens) || !q.arrangeTokens.length) {
+            const extracted = questionManager.extractArrangeData(q, q.question, q.correctAnswer, q.id || 1);
+            q.arrangeTokens = extracted.tokens;
+            q.arrangeJoinChar = extracted.joinChar;
+        }
+        if (!Array.isArray(q.arrangeSelected)) {
+            q.arrangeSelected = [];
+        }
+
+        const tokens = q.arrangeTokens;
+        const selected = q.arrangeSelected;
+        const selectedSet = new Set(selected);
+        const escape = (s) => (typeof adminPanel !== 'undefined' ? adminPanel.escapeHtml(s) : String(s ?? ''));
+
+        const answerCards = selected.length
+            ? selected.map((tokenIdx, posIdx) => `
+                <button type="button" onclick="app.removeArrangeToken(${posIdx})" class="inline-flex items-center gap-1.5 bg-amber-100 hover:bg-amber-200/80 border-2 border-amber-400 border-b-4 text-[#4a3008] font-extrabold text-sm sm:text-base px-3.5 py-2 rounded-xl shadow-xs active:translate-y-0.5 transition">
+                    <span>${escape(tokens[tokenIdx])}</span>
+                    <span class="text-[10px] text-amber-700/70 font-black">×</span>
+                </button>
+            `).join('')
+            : `<span class="text-xs sm:text-sm font-bold text-slate-400 select-none">Chạm vào các thẻ bên dưới để xếp thành câu tại đây...</span>`;
+
+        const bankCards = tokens.map((word, tokenIdx) => {
+            const isUsed = selectedSet.has(tokenIdx);
+            return `
+                <button type="button" ${isUsed ? 'disabled' : `onclick="app.pickArrangeToken(${tokenIdx})"`} class="font-extrabold text-sm sm:text-base px-3.5 py-2 rounded-xl border-2 transition ${
+                    isUsed
+                        ? 'bg-slate-100 border-dashed border-slate-300 text-transparent select-none cursor-default'
+                        : 'bg-white hover:bg-sky-50 border-sky-200 border-b-4 text-[#1e3a5f] shadow-xs active:translate-y-0.5'
+                }">
+                    ${escape(word)}
+                </button>
+            `;
+        }).join('');
+
+        return `
+            <div class="space-y-3.5 pt-1">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs bg-[#fffcf5] border border-[#eadcc2] px-3.5 py-2 rounded-2xl">
+                    <span class="font-bold text-[#6e4b1f]">Chạm thẻ bên dưới để đưa lên ô trống (${selected.length}/${tokens.length} thẻ)</span>
+                    ${selected.length > 0 ? '<button type="button" onclick="app.clearArrangeCurrent()" class="text-rose-600 hover:underline font-extrabold">Xếp lại</button>' : ''}
+                </div>
+                <div class="min-h-[82px] bg-[#f8fcff] border-2 border-dashed border-sky-300 rounded-2xl p-3.5 flex flex-wrap items-center gap-2.5">
+                    ${answerCards}
+                </div>
+                <div class="space-y-2">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-700 px-1">Kho thẻ từ</div>
+                    <div class="flex flex-wrap gap-2.5">
+                        ${bankCards}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    syncArrangeAnswer(q) {
+        const joinChar = q.arrangeJoinChar !== undefined ? q.arrangeJoinChar : ' ';
+        const parts = (q.arrangeSelected || []).map(i => q.arrangeTokens[i]);
+        const assembled = parts.length ? parts.join(joinChar).replace(/\s+([?.!,;:])/g, '$1') : null;
+        examEngine.recordAnswer(examEngine.currentIndex, assembled);
+    }
+
+    pickArrangeToken(tokenIdx) {
+        const q = examEngine.questions[examEngine.currentIndex];
+        if (!q || !Array.isArray(q.arrangeTokens)) return;
+        if (!Array.isArray(q.arrangeSelected)) q.arrangeSelected = [];
+        if (q.arrangeSelected.includes(tokenIdx)) return;
+
+        q.arrangeSelected.push(tokenIdx);
+        this.syncArrangeAnswer(q);
+        audioManager.playCorrect();
+        this.renderCurrentQuestion();
+        this.renderPalette();
+    }
+
+    removeArrangeToken(posIdx) {
+        const q = examEngine.questions[examEngine.currentIndex];
+        if (!q || !Array.isArray(q.arrangeSelected)) return;
+        q.arrangeSelected.splice(posIdx, 1);
+        this.syncArrangeAnswer(q);
+        this.renderCurrentQuestion();
+        this.renderPalette();
+    }
+
+    clearArrangeCurrent() {
+        const q = examEngine.questions[examEngine.currentIndex];
+        if (!q) return;
+        q.arrangeSelected = [];
+        this.syncArrangeAnswer(q);
+        this.renderCurrentQuestion();
+        this.renderPalette();
     }
 
     selectOption(idx) {
@@ -861,6 +1408,7 @@ class App {
 
     prevQuestion() {
         if (examEngine.currentIndex > 0) {
+            this.matchingSelection = null;
             examEngine.currentIndex--;
             this.renderCurrentQuestion();
             this.renderPalette();
@@ -869,6 +1417,7 @@ class App {
 
     nextQuestion() {
         if (examEngine.currentIndex < examEngine.questions.length - 1) {
+            this.matchingSelection = null;
             examEngine.currentIndex++;
             this.renderCurrentQuestion();
             this.renderPalette();
@@ -889,7 +1438,7 @@ class App {
         examEngine.questions.forEach((q, idx) => {
             const btn = document.createElement('button');
             const isCurrent = idx === examEngine.currentIndex;
-            const isAnswered = q.userAnswer !== null && q.userAnswer !== '';
+            const isAnswered = examEngine.isQuestionAnswered(q);
             const isFlagged = q.isFlagged;
 
             let bgClass = 'bg-slate-100 text-slate-700 border border-slate-200';
@@ -900,6 +1449,7 @@ class App {
             btn.className = `w-10 h-10 rounded-xl font-bold text-xs exam-palette-btn flex items-center justify-center ${bgClass}`;
             btn.textContent = idx + 1;
             btn.onclick = () => {
+                this.matchingSelection = null;
                 examEngine.currentIndex = idx;
                 this.renderCurrentQuestion();
                 this.renderPalette();
@@ -942,9 +1492,20 @@ class App {
     }
 
     confirmSubmitExam() {
+        const total = examEngine.questions.length;
+        const answered = examEngine.questions.filter(q => examEngine.isQuestionAnswered(q)).length;
+        const remaining = Math.max(0, total - answered);
+        if (remaining > 0) {
+            this.openConfirmModal(
+                'Chưa làm xong hết câu hỏi!',
+                `Bé mới trả lời ${answered}/${total} câu (còn ${remaining} câu chưa làm). Bé có chắc chắn muốn nộp bài ngay không?`,
+                () => examEngine.submitExam(false)
+            );
+            return;
+        }
         this.openConfirmModal(
             'Nộp bài ngay?',
-            'Hổ Con sẽ chấm điểm, cộng sao và thưởng xu ngay sau khi bạn nộp bài.',
+            'Bé đã hoàn thành tất cả các câu hỏi! Hổ Con sẽ chấm điểm, cộng sao và thưởng xu ngay sau khi bé nộp bài.',
             () => examEngine.submitExam(false)
         );
     }
@@ -960,18 +1521,28 @@ class App {
         document.getElementById('resTimeTaken').textContent = results.timeStr;
 
         const certBox = document.getElementById('certificateBox');
+        const certArea = document.getElementById('certificateRenderArea');
         if (results.isOfficial && results.examInfo) {
             certBox.classList.remove('hidden');
-            document.getElementById('certStudentName').textContent = results.examInfo.name;
-            document.getElementById('certClass').textContent = results.examInfo.studentClass;
-            document.getElementById('certSchool').textContent = results.examInfo.school;
-            document.getElementById('certTitle').textContent = results.rankingTitle;
-            document.getElementById('certScore').textContent = results.score;
+            if (certArea && typeof adminPanel !== 'undefined') {
+                certArea.innerHTML = adminPanel.renderCertificateHtml(
+                    window.firebaseService?.certificateTemplate,
+                    {
+                        name: results.examInfo.name,
+                        studentClass: results.examInfo.studentClass,
+                        school: results.examInfo.school,
+                        rankingTitle: results.rankingTitle,
+                        score: results.score,
+                        examTitle: results.examInfo.examTitle
+                    }
+                );
+            }
         } else {
             certBox.classList.add('hidden');
         }
 
         this.refreshAllViews();
+        if (window.lucide) lucide.createIcons();
         if (window.confetti) {
             confetti({ particleCount: 110, spread: 75, origin: { y: 0.6 } });
         }
@@ -1018,6 +1589,14 @@ class App {
         const newName = document.getElementById('profileNameInput')?.value || '';
         storage.setStudentName(newName);
         storage.setGrade(this.pendingProfileGrade);
+        if (window.firebaseService?.user && !window.firebaseService.profile?.isLocked) {
+            window.firebaseService.syncStudentProgress({
+                displayName: storage.getStudentName(),
+                grade: storage.getGrade(),
+                stars: storage.getStars(),
+                coins: storage.getCoins()
+            }).catch(() => {});
+        }
         this.closeProfileModal();
         this.refreshAllViews();
         this.showToast('Đã cập nhật hồ sơ học sinh!', 'success');
@@ -1057,16 +1636,24 @@ class App {
                     userText = q.options[q.userAnswer];
                     isCorrect = q.userAnswer === q.correctIndex;
                 }
-            } else if (q.type === 'unscramble' || q.type === 'fill') {
+            } else if (examEngine.isArrangeType(q.type)) {
                 correctText = q.correctAnswer;
                 if (q.userAnswer) {
                     userText = q.userAnswer;
-                    isCorrect = q.userAnswer.trim().toLowerCase() === q.correctAnswer.toLowerCase();
+                    isCorrect = examEngine.isArrangeCorrect(q);
                 }
-            } else if (q.type === 'matching') {
+            } else if (q.type === 'fill') {
+                correctText = q.correctAnswer;
+                if (q.userAnswer) {
+                    userText = q.userAnswer;
+                    isCorrect = q.userAnswer.trim().toLowerCase() === String(q.correctAnswer || '').trim().toLowerCase();
+                }
+            } else if (q.type === 'matching' || String(q.type || '').toUpperCase() === 'NOI') {
                 correctText = q.pairs.map(p => `${p.en} = ${p.vi}`).join(', ');
-                userText = 'Đã xem cặp từ';
-                isCorrect = true;
+                if (q.userAnswer && typeof q.userAnswer === 'object' && Object.keys(q.userAnswer).length > 0) {
+                    userText = q.pairs.map((p, i) => `${p.en} → ${q.userAnswer[i] || '(chưa nối)'}`).join(', ');
+                    isCorrect = examEngine.isMatchingCorrect(q);
+                }
             }
 
             return `

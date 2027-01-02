@@ -7,9 +7,13 @@
     "dev": "node server.js",
     "start": "node server.js",
     "build": "node --check server.js",
-    "lint": "node --check server.js && node --check app/src/main/assets/www/js/app.js && node --check app/src/main/assets/www/js/audioManager.js && node --check app/src/main/assets/www/js/examEngine.js && node --check app/src/main/assets/www/js/questionManager.js && node --check app/src/main/assets/www/js/storageManager.js"
+    "lint": "node --check server.js && node --check app/src/main/assets/www/js/app.js && node --check app/src/main/assets/www/js/adminPanel.js && node --check app/src/main/assets/www/js/firebaseService.js && node --check app/src/main/assets/www/js/audioManager.js && node --check app/src/main/assets/www/js/examEngine.js && node --check app/src/main/assets/www/js/questionManager.js && node --check app/src/main/assets/www/js/storageManager.js && npx eslint firestore.rules"
   },
   "dependencies": {
     "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "eslint": "^10.17.0"
   }
 }

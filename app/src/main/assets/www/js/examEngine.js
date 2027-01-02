@@ -12,10 +12,11 @@ class ExamEngine {
         this.currentGrade = 5;
     }
 
-    startExam(questions, isOfficial = false, examInfo = {}, round = 1, grade = 5) {
+    startExam(questions, isOfficial = false, examInfo = {}, round = 1, grade = 5, durationMinutes = 30) {
         this.questions = questions;
         this.currentIndex = 0;
-        this.timeLeft = 30 * 60;
+        const safeMins = Math.min(120, Math.max(5, parseInt(durationMinutes, 10) || 30));
+        this.timeLeft = safeMins * 60;
         this.isOfficial = isOfficial;
         this.examInfo = examInfo;
         this.violationCount = 0;
@@ -31,7 +32,9 @@ class ExamEngine {
         if (this.timerInterval) clearInterval(this.timerInterval);
         const timerDisplay = document.getElementById('timerDisplay');
         const timerContainer = document.getElementById('timerContainer');
-        if (timerDisplay) timerDisplay.textContent = '30:00';
+        const initMins = Math.floor(this.timeLeft / 60).toString().padStart(2, '0');
+        const initSecs = (this.timeLeft % 60).toString().padStart(2, '0');
+        if (timerDisplay) timerDisplay.textContent = `${initMins}:${initSecs}`;
         if (timerContainer) {
             timerContainer.classList.remove('bg-rose-50', 'border-rose-300', 'text-rose-600');
         }
@@ -87,13 +90,55 @@ class ExamEngine {
         }
     }
 
+    isArrangeType(type) {
+        const t = String(type || '').trim().toUpperCase();
+        return t === 'UNSCRAMBLE' || t === 'SX' || t === 'SAPXEP' || t === 'ARRANGE';
+    }
+
+    normalizeArrangeText(str) {
+        return String(str ?? '')
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, ' ')
+            .replace(/\s+([?.!,;:])/g, '$1')
+            .replace(/[.?!]+$/g, '')
+            .trim();
+    }
+
+    isArrangeCorrect(q) {
+        if (!q || !q.userAnswer) return false;
+        return this.normalizeArrangeText(q.userAnswer) === this.normalizeArrangeText(q.correctAnswer);
+    }
+
+    isQuestionAnswered(q) {
+        if (!q) return false;
+        const isMatching = q.type === 'matching' || String(q.type || '').toUpperCase() === 'NOI';
+        if (isMatching) {
+            return Boolean(q.userAnswer && typeof q.userAnswer === 'object' && Object.keys(q.userAnswer).length > 0);
+        }
+        return q.userAnswer !== null && q.userAnswer !== '';
+    }
+
+    isMatchingCorrect(q) {
+        if (!q || !Array.isArray(q.pairs) || !q.pairs.length) return false;
+        if (!q.userAnswer || typeof q.userAnswer !== 'object') return false;
+        return q.pairs.every((p, idx) => {
+            const chosen = String(q.userAnswer[idx] ?? '').trim().toLowerCase();
+            return chosen !== '' && chosen === String(p.vi ?? '').trim().toLowerCase();
+        });
+    }
+
     calculateResults() {
         let correctCount = 0;
         this.questions.forEach(q => {
             if (q.type === 'mc' || q.type === 'listening') {
                 if (q.userAnswer === q.correctIndex) correctCount++;
-            } else if (q.type === 'unscramble' || q.type === 'fill') {
-                if (q.userAnswer && q.userAnswer.trim().toLowerCase() === q.correctAnswer.toLowerCase()) correctCount++;
+            } else if (this.isArrangeType(q.type)) {
+                if (this.isArrangeCorrect(q)) correctCount++;
+            } else if (q.type === 'fill') {
+                if (q.userAnswer && q.userAnswer.trim().toLowerCase() === String(q.correctAnswer || '').trim().toLowerCase()) correctCount++;
+            } else if (q.type === 'matching' || String(q.type || '').toUpperCase() === 'NOI') {
+                if (this.isMatchingCorrect(q)) correctCount++;
             }
         });
 
@@ -140,6 +185,14 @@ class ExamEngine {
             roundLabel: this.isOfficial ? (this.examInfo.examTitle || 'Thi chính thức') : `Lớp ${this.currentGrade} · Vòng ${this.currentRound}`,
             ...results
         });
+        if (window.firebaseService?.user && !window.firebaseService.profile?.isLocked) {
+            window.firebaseService.syncStudentProgress({
+                displayName: storage.getStudentName(),
+                grade: storage.getGrade(),
+                stars: storage.getStars(),
+                coins: storage.getCoins()
+            }).catch(() => {});
+        }
         audioManager.playVictory();
         if (typeof app !== 'undefined') {
             app.showResults(results);

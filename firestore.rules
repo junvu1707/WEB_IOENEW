@@ -1,0 +1,244 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'junvu1707@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidAdminRecord(data, adminId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && data.uid is string && data.uid == adminId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'grade',
+          'stars', 'coins', 'isLocked', 'lockReason', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'role', 'grade',
+          'stars', 'coins', 'isLocked', 'lockReason', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role is string && data.role in ['student', 'admin']
+        && data.grade is int && data.grade >= 1 && data.grade <= 12
+        && data.stars is int && data.stars >= 0 && data.stars <= 1000000
+        && data.coins is int && data.coins >= 0 && data.coins <= 10000000
+        && data.isLocked is bool
+        && data.lockReason is string && data.lockReason.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExamSession(data, sessionId) {
+      return data.keys().hasAll([
+          'code', 'title', 'grade', 'round', 'questionCount',
+          'durationMinutes', 'startTime', 'endTime', 'isActive',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'title', 'grade', 'round', 'questionCount',
+          'durationMinutes', 'startTime', 'endTime', 'isActive',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.code is string && data.code == sessionId
+        && data.code.size() >= 3 && data.code.size() <= 24 && data.code.matches('^[A-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+        && data.grade is int && data.grade >= 1 && data.grade <= 12
+        && data.round is int && data.round >= 1 && data.round <= 20
+        && data.questionCount is int && data.questionCount >= 10 && data.questionCount <= 100
+        && data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 120
+        && data.startTime is string && data.startTime.size() >= 10 && data.startTime.size() <= 32
+        && data.endTime is string && data.endTime.size() >= 10 && data.endTime.size() <= 32
+        && data.isActive is bool
+        && data.createdBy is string && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCertificateTemplate(data) {
+      return data.keys().hasAll([
+          'templateStyle', 'orgTitle', 'certHeading', 'motto',
+          'signerTitle', 'signerName', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'templateStyle', 'orgTitle', 'certHeading', 'motto',
+          'signerTitle', 'signerName', 'updatedBy', 'updatedAt'
+        ])
+        && data.templateStyle is string
+        && data.templateStyle in ['classic-gold', 'royal-blue', 'national-crimson']
+        && data.orgTitle is string && data.orgTitle.size() >= 2 && data.orgTitle.size() <= 100
+        && data.certHeading is string && data.certHeading.size() >= 2 && data.certHeading.size() <= 80
+        && data.motto is string && data.motto.size() >= 2 && data.motto.size() <= 140
+        && data.signerTitle is string && data.signerTitle.size() >= 2 && data.signerTitle.size() <= 80
+        && data.signerName is string && data.signerName.size() >= 2 && data.signerName.size() <= 80
+        && data.updatedBy is string && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVipRegistration(data) {
+      return data.keys().hasAll([
+          'phone', 'email', 'packageId', 'packageLabel',
+          'priceVnd', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'phone', 'email', 'packageId', 'packageLabel',
+          'priceVnd', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.phone is string && data.phone.size() >= 9 && data.phone.size() <= 20
+        && data.phone.matches('^[0-9.+\\-\\s]+$')
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.packageId is string && data.packageId in ['vip_1y_1class', 'vip_3y_1grade']
+        && data.packageLabel is string && data.packageLabel.size() >= 4 && data.packageLabel.size() <= 80
+        && data.priceVnd is int && data.priceVnd in [49000, 99000]
+        && data.status is string && data.status in ['pending', 'approved', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(adminId) && isValidAdminRecord(incoming(), adminId)
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isVerified() && isValidId(adminId) && isValidAdminRecord(incoming(), adminId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email'])
+        && isAdmin();
+      allow delete: if isVerified() && isValidId(adminId) && isAdmin() && adminId != request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(userId) && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().role == 'student'
+            && incoming().isLocked == false
+            && incoming().lockReason == ''
+            && incoming().email == request.auth.token.email
+          )
+        );
+      allow update: if isVerified() && isValidId(userId) && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'grade', 'stars', 'coins', 'isLocked', 'lockReason', 'role', 'updatedAt'
+          ])) ||
+          (isOwner(userId) && existing().isLocked == false && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'grade', 'stars', 'coins', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerified() && isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    match /examSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && (resource == null || existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+      allow create: if isVerified() && isValidId(sessionId) && isValidExamSession(incoming(), sessionId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerified() && isValidId(sessionId) && isValidExamSession(incoming(), sessionId)
+        && incoming().code == existing().code
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'grade', 'round', 'questionCount', 'durationMinutes',
+          'startTime', 'endTime', 'isActive', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerified() && isValidId(sessionId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'certificate';
+      allow list: if false;
+      allow create: if isVerified() && isValidId(settingId) && settingId == 'certificate'
+        && isValidCertificateTemplate(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerified() && isValidId(settingId) && settingId == 'certificate'
+        && isValidCertificateTemplate(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'templateStyle', 'orgTitle', 'certHeading', 'motto',
+          'signerTitle', 'signerName', 'updatedBy', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if false;
+    }
+
+    match /vipRegistrations/{regId} {
+      allow get: if isValidId(regId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(regId) && isValidVipRegistration(incoming())
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(regId) && isValidVipRegistration(incoming())
+        && incoming().phone == existing().phone
+        && incoming().email == existing().email
+        && incoming().packageId == existing().packageId
+        && incoming().packageLabel == existing().packageLabel
+        && incoming().priceVnd == existing().priceVnd
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isVerified() && isValidId(regId) && isAdmin();
+    }
+  }
+}

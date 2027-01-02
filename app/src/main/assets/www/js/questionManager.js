@@ -21,9 +21,9 @@ class QuestionManager {
                 { q: "How _____ is this green backpack? - It's 250,000 VND.", options: ['many', 'much', 'long', 'old'], correct: 1, explain: "Asking for price requires 'How much'." }
             ],
             unscramble: [
-                { q: 'Unscramble the letters: o - c - h - o - o - l', answer: 'school', explain: "The correct vocabulary word is 'school'." },
+                { q: 'Unscramble the letters: o - c - h - s - o - l', answer: 'school', explain: "The correct vocabulary word is 'school'." },
                 { q: 'Arrange the words to make a sentence: [playing / football / are / they / now]', answer: 'They are playing football now.', explain: 'Present continuous structure: Subject + am/is/are + V-ing + time expression.' },
-                { q: 'Unscramble the letters: e - n - g - l - i - s - h', answer: 'English', explain: "The correct school subject is 'English'." },
+                { q: 'Unscramble the letters: g - n - e - h - l - i - s', answer: 'English', explain: "The correct school subject is 'English'." },
                 { q: 'Arrange the words to make a sentence: [like / I / apples / eating / fresh]', answer: 'I like eating fresh apples.', explain: "Verb 'like' can be followed by V-ing or to-infinitive." }
             ],
             fill: [
@@ -80,6 +80,137 @@ class QuestionManager {
         return null;
     }
 
+    normalizePairs(src) {
+        if (Array.isArray(src.pairs) && src.pairs.length) {
+            return src.pairs.map(p => {
+                if (Array.isArray(p)) return { en: String(p[0] ?? ''), vi: String(p[1] ?? '') };
+                return { en: String(p.en ?? p.left ?? p.a ?? ''), vi: String(p.vi ?? p.right ?? p.b ?? '') };
+            });
+        }
+        if (Array.isArray(src.left) && Array.isArray(src.right)) {
+            return src.left.map((en, idx) => ({ en: String(en ?? ''), vi: String(src.right[idx] ?? '') }));
+        }
+        if (Array.isArray(src.options) && src.options.length) {
+            return src.options.map(opt => {
+                if (opt && typeof opt === 'object') {
+                    return { en: String(opt.en ?? opt.left ?? opt.a ?? ''), vi: String(opt.vi ?? opt.right ?? opt.b ?? '') };
+                }
+                const parts = String(opt).split(/\s*[-–=→:]\s*/);
+                return { en: parts[0] || String(opt), vi: parts.slice(1).join(' - ') || '' };
+            });
+        }
+        return [];
+    }
+
+    shuffleRightItems(pairs, seed = 1) {
+        const items = pairs.map((p, idx) => ({ text: p.vi, originIndex: idx }));
+        if (items.length <= 1) return items.map(x => x.text);
+        const list = [...items];
+        let s = (seed + 1) * 9301 + 49297;
+        for (let i = list.length - 1; i > 0; i--) {
+            s = (s * 9301 + 49297) % 233280;
+            const j = s % (i + 1);
+            [list[i], list[j]] = [list[j], list[i]];
+        }
+        if (list.every((x, idx) => x.originIndex === idx)) {
+            list.push(list.shift());
+        }
+        return list.map(x => x.text);
+    }
+
+    shuffleList(items, seed = 1, avoidNormalized = '', joinChar = ' ') {
+        const list = items.map((val, idx) => ({ val, originIndex: idx }));
+        if (list.length <= 1) return [...items];
+        let s = (seed + 1) * 9301 + 49297;
+        for (let i = list.length - 1; i > 0; i--) {
+            s = (s * 9301 + 49297) % 233280;
+            const j = s % (i + 1);
+            [list[i], list[j]] = [list[j], list[i]];
+        }
+        const norm = (arr) => arr.map(x => x.val).join(joinChar).trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.?!]+$/, '');
+        const hasDifferentItems = new Set(items.map(x => String(x).toLowerCase())).size > 1;
+        if (hasDifferentItems) {
+            let guard = 0;
+            while ((list.every((x, idx) => x.originIndex === idx) || (avoidNormalized && norm(list) === avoidNormalized)) && guard < list.length) {
+                list.push(list.shift());
+                guard++;
+            }
+            if (avoidNormalized && norm(list) === avoidNormalized) {
+                const diffIdx = list.findIndex(x => String(x.val).toLowerCase() !== String(list[0].val).toLowerCase());
+                if (diffIdx > 0) [list[0], list[diffIdx]] = [list[diffIdx], list[0]];
+            }
+        }
+        return list.map(x => x.val);
+    }
+
+    extractArrangeData(src, questionText, correctAnswer, seed = 1) {
+        let tokens = [];
+        let inlineStyle = null;
+        const rawSource = src?.words || src?.tokens || src?.items || src?.elements || src?.parts || src?.options;
+        if (Array.isArray(rawSource) && rawSource.length) {
+            tokens = rawSource.map(x => String(x ?? '').trim()).filter(Boolean);
+        } else if (typeof rawSource === 'string' && rawSource.trim()) {
+            tokens = rawSource.split(/\s*[/|,]\s*/).map(x => x.trim()).filter(Boolean);
+        }
+
+        const qStr = String(questionText || '');
+        const bracketMatch = qStr.match(/\[([^\]]+)\]\s*$/);
+        if (bracketMatch && /[\/|,]/.test(bracketMatch[1])) {
+            inlineStyle = 'bracket';
+            if (!tokens.length) {
+                tokens = bracketMatch[1].split(/\s*[\/|,]\s*/).map(x => x.trim()).filter(Boolean);
+            }
+        } else if (qStr.includes(':')) {
+            const colonIdx = qStr.lastIndexOf(':');
+            const afterColon = qStr.slice(colonIdx + 1).trim();
+            if (/\s*-\s*/.test(afterColon)) {
+                const dashParts = afterColon.split(/\s*-\s*/).map(x => x.trim()).filter(Boolean);
+                if (dashParts.length >= 2) {
+                    inlineStyle = 'dash';
+                    if (!tokens.length) tokens = dashParts;
+                }
+            } else if (/\s*\/\s*/.test(afterColon)) {
+                const slashParts = afterColon.split(/\s*\/\s*/).map(x => x.trim()).filter(Boolean);
+                if (slashParts.length >= 2) {
+                    inlineStyle = 'slash';
+                    if (!tokens.length) tokens = slashParts;
+                }
+            }
+        }
+
+        if (!tokens.length && correctAnswer) {
+            const cleanAns = String(correctAnswer).trim().replace(/[.?!]+$/, '').trim();
+            tokens = cleanAns.includes(' ')
+                ? cleanAns.split(/\s+/).filter(Boolean)
+                : cleanAns.split('').filter(Boolean);
+        }
+
+        const ansStr = String(correctAnswer || '').trim();
+        const isLetterMode = tokens.length > 0 && tokens.every(t => t.length === 1) && !ansStr.includes(' ');
+        const joinChar = isLetterMode ? '' : ' ';
+        const avoidNorm = ansStr.toLowerCase().replace(/\s+/g, ' ').replace(/[.?!]+$/, '').trim();
+        const shuffledTokens = this.shuffleList(tokens, seed, avoidNorm, joinChar);
+
+        let displayQuestion = qStr;
+        if (shuffledTokens.length) {
+            if (inlineStyle === 'bracket') {
+                displayQuestion = qStr.replace(/\[[^\]]+\]\s*$/, `[${shuffledTokens.join(' / ')}]`);
+            } else if (inlineStyle === 'dash') {
+                const colonIdx = qStr.lastIndexOf(':');
+                displayQuestion = `${qStr.slice(0, colonIdx + 1)} ${shuffledTokens.join(' - ')}`;
+            } else if (inlineStyle === 'slash') {
+                const colonIdx = qStr.lastIndexOf(':');
+                displayQuestion = `${qStr.slice(0, colonIdx + 1)} ${shuffledTokens.join(' / ')}`;
+            }
+        }
+
+        return {
+            tokens: shuffledTokens,
+            joinChar,
+            displayQuestion
+        };
+    }
+
     normalizeExternalQuestions(payload, grade, round, count, fileCode) {
         let rawList = [];
         if (Array.isArray(payload)) {
@@ -102,12 +233,19 @@ class QuestionManager {
         for (let i = 0; i < count; i++) {
             const src = rawList[(chunkStart + i) % rawList.length];
             const options = src.options || src.choices || null;
-            const inferredType = src.type || (src.pairs ? 'matching' : (src.audioText || src.audio) && options ? 'listening' : options ? 'mc' : 'fill');
+            const rawType = String(src.type || '').trim().toUpperCase();
+            const isNoiType = rawType === 'NOI' || rawType === 'MATCHING' || Boolean(src.pairs) || (Array.isArray(src.left) && Array.isArray(src.right));
+            const isSxType = rawType === 'SX' || rawType === 'UNSCRAMBLE' || rawType === 'SAPXEP' || rawType === 'ARRANGE';
+            const inferredType = isNoiType
+                ? 'matching'
+                : isSxType
+                    ? 'unscramble'
+                    : src.type || ((src.audioText || src.audio) && options ? 'listening' : options ? 'mc' : 'fill');
 
             const item = {
                 id: i + 1,
                 type: inferredType,
-                question: src.question || src.q || `[${fileCode.toUpperCase()} - Vòng ${round}] Câu hỏi ${i + 1}`,
+                question: src.question || src.q || `Câu hỏi ${i + 1}`,
                 explain: src.explain || src.explanation || 'Xem lại kiến thức trọng tâm của vòng học.',
                 userAnswer: null,
                 isFlagged: false,
@@ -123,7 +261,15 @@ class QuestionManager {
                         : 0;
                 item.audioText = src.audioText || src.audio || null;
             } else if (inferredType === 'matching') {
-                item.pairs = Array.isArray(src.pairs) ? src.pairs : [];
+                item.pairs = this.normalizePairs(src);
+                item.rightItems = this.shuffleRightItems(item.pairs, i + round);
+            } else if (inferredType === 'unscramble') {
+                item.correctAnswer = String(src.correctAnswer ?? src.answer ?? '');
+                const arrange = this.extractArrangeData(src, item.question, item.correctAnswer, i + round);
+                item.question = arrange.displayQuestion;
+                item.arrangeTokens = arrange.tokens;
+                item.arrangeJoinChar = arrange.joinChar;
+                item.arrangeSelected = [];
             } else {
                 item.correctAnswer = String(src.correctAnswer ?? src.answer ?? '');
             }
@@ -164,7 +310,7 @@ class QuestionManager {
             const qItem = {
                 id: i + 1,
                 type: typeKey,
-                question: `[Lớp ${grade} · Vòng ${round} · ${fileCode}] ${template.q}`,
+                question: template.q,
                 explain: `${template.explain} (Chặng: ${stage.name})`,
                 userAnswer: null,
                 isFlagged: false,
@@ -175,10 +321,18 @@ class QuestionManager {
                 qItem.options = [...template.options];
                 qItem.correctIndex = template.correct;
                 qItem.audioText = template.audioText || null;
-            } else if (typeKey === 'unscramble' || typeKey === 'fill') {
+            } else if (typeKey === 'unscramble') {
+                qItem.correctAnswer = template.answer;
+                const arrange = this.extractArrangeData(template, qItem.question, template.answer, i + round);
+                qItem.question = arrange.displayQuestion;
+                qItem.arrangeTokens = arrange.tokens;
+                qItem.arrangeJoinChar = arrange.joinChar;
+                qItem.arrangeSelected = [];
+            } else if (typeKey === 'fill') {
                 qItem.correctAnswer = template.answer;
             } else if (typeKey === 'matching') {
                 qItem.pairs = template.pairs;
+                qItem.rightItems = this.shuffleRightItems(template.pairs, i + round);
             }
 
             questions.push(qItem);
